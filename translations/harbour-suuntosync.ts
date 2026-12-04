@@ -2,6 +2,125 @@
 <!DOCTYPE TS>
 <TS version="2.1">
 <context>
+    <name>AccountsPage</name>
+    <message>
+        <source>Accounts</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Suunto</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not signed in. The app works without an account - signing in adds cloud workouts and lets you upload.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sign out</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sign in</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A normal sync asks the cloud only for what is new or changed, including workouts edited elsewhere. Fetch everything again only if this phone&apos;s copy looks wrong.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fetching…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fetch all workouts again</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Endurain</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Your own Endurain server. Signing in lets the app send your workouts to it as FIT files.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Server address</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>endurain.example.com</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>User name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Password</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Code from your authenticator app</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Send the code</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 on %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sends watch workouts to Endurain during &quot;Sync everything&quot; and from the cover, and after every watch sync. What is already on the phone when you switch this on is not sent unless you choose to send it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 workouts are waiting to be sent.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nothing is waiting to be sent.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sending…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Send them now</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Send the %1 older workouts too</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Send workouts automatically</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sends watch workouts to the Suunto cloud during &quot;Sync everything&quot; and from the cover, and uploads new ones after every watch sync, without asking. Off: nothing is sent unless you send it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Send health data automatically</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sends the sleep, recovery and steps read from the watch to the Suunto cloud during &quot;Sync everything&quot; and after every health sync.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Writes your nights and daily step counts from the last two weeks into Endurain&apos;s sleep and steps records, during &quot;Sync everything&quot; and after every health sync. A record for a date that differs replaces the one Endurain has. Recovery and stress have no place in Endurain.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Send all health data now</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>AppController</name>
     <message>
         <source>Failed to open database: %1</source>
@@ -860,6 +979,183 @@ exists - %2 bytes
     </message>
 </context>
 <context>
+    <name>EndurainAccount</name>
+    <message>
+        <source>The Endurain session has ended - sign in again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sign in to Endurain first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 workouts already on the phone are not sent automatically. You can send them below.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Enter the server address, the user name and the password.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Signing in…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Enter the code from your authenticator app.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The server did not accept the sign-in: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not sign in: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Signed in to %1 as %2.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Signed out of Endurain.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not store the Endurain session: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not read the stored Endurain session: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>it is empty</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sending %1 older workouts.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nothing to send - every workout is already on the server.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>there is no session - sign in again</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>the server&apos;s answer named no import job</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>the session has ended - sign in again</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>the server lost track of an import</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>the import failed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>an import is still running on the server</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sent %1 workouts to Endurain, then stopped: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sent %1 workouts to Endurain. %2 could not be sent.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sent %1 workouts to Endurain.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Wrote %1 health records to Endurain, then stopped: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Wrote %1 health records to Endurain. %2 could not be written: %3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Endurain already has the health records.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Wrote %1 health records to Endurain.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>EndurainClient</name>
+    <message>
+        <source>Server returned HTTP %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not signed in</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The session has ended - sign in again</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not renew the session</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No server address set</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The sign-in was not started</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The server&apos;s answer was not understood</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is no file to send</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>EndurainHealthSender</name>
+    <message>
+        <source>the session has ended - sign in again</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>could not read Endurain&apos;s health records: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Endurain keeps asking for a pause</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Endurain is not answering (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>last %1 days</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>all</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>HealthPage</name>
     <message>
         <source>%1 h %2 min</source>
@@ -1171,6 +1467,14 @@ exists - %2 bytes
     </message>
     <message>
         <source>Sync with the cloud</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The watch may have forgotten this phone. Remove it in Settings &gt; Bluetooth and pair it again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sending to Endurain…</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -1521,89 +1825,6 @@ exists - %2 bytes
     </message>
 </context>
 <context>
-    <name>PairingPage</name>
-    <message>
-        <source>Pair a watch</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Notification title</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Testi</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Notification message</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Alarivin teksti</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Category</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Other</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Incoming call</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Missed call</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Social</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Schedule</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Email or message</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Send to watch</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Take it back</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Refresh</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Paired · Connected</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Paired</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Not paired - pair it in Settings &gt; Bluetooth first</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>No Suunto watch found yet</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Make sure the watch is on and nearby, and paired in Settings &gt; Bluetooth</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
     <name>RecordsPage</name>
     <message>
         <source>Longest distance</source>
@@ -1694,39 +1915,7 @@ exists - %2 bytes
 <context>
     <name>SettingsPage</name>
     <message>
-        <source>Fetching…</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Fetch all workouts again</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Settings</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Suunto account</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Not signed in. The app works without an account - signing in adds cloud workouts and lets you upload.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Sign out</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Sign in</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>A normal sync asks the cloud only for what is new or changed, including workouts edited elsewhere. Fetch everything again only if this phone&apos;s copy looks wrong.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Watch</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1739,58 +1928,6 @@ exists - %2 bytes
     </message>
     <message>
         <source>not connected</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Switch watch</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 (in use)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Change watch</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Pair a watch</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Forget this watch</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Forgetting %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Accept notifications on the watch</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The setting on the watch itself. Needed before the notification daemon can send anything.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The watch has not said: %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>not asked yet</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Update GPS data</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Updating GPS data…</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Downloads the satellite predictions the watch uses to get a fix quickly, and writes them to it. Needs no Suunto account.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1854,98 +1991,6 @@ exists - %2 bytes
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Sync workouts when the watch connects</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Off by default: a sync is minutes of radio time, and the watch coming into range isn&apos;t always a reason to start one. Health data is not included - the health page has its own action for that.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Sending workouts onwards</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Send to Suunto after a sync</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Uploads every synced workout the Suunto cloud does not have yet, without asking.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Watch WiFi</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The watch downloads offline maps and GPS predictions over WiFi by itself. The network is stored here and handed to the watch; the passphrase goes into the same vault as the account&apos;s and is never shown again.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Stored: %1, with a passphrase</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Stored: %1, open network</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Network name (SSID)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Passphrase</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Stored - type to replace</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Leave empty for an open network</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Save the network</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Talking to the watch…</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Send to the watch</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Read the watch&apos;s WiFi state</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Forget the network</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Give the watch its cloud credentials</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Offline maps for the watch</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Read the watch&apos;s event log</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Read the watch&apos;s weather state</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Let the watch fetch its weather</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Show today&apos;s steps too</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1982,27 +2027,27 @@ exists - %2 bytes
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Notifications</source>
+        <source>Suunto: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>The notification service is installed. The phone&apos;s own notifications are forwarded to the watch.</source>
+        <source>Suunto: not signed in</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Forwarding the phone&apos;s notifications to the watch needs a small second package. It cannot be part of this app: seeing another app&apos;s notification needs a connection the sandbox will not relay. This app carries it and the system installs it - you will be asked to confirm.</source>
+        <source>Endurain: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Reinstall the service</source>
+        <source>Endurain: not signed in</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Install the service</source>
+        <source>Accounts</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>If the install is refused, allow untrusted software in Settings | Untrusted software, then try again.</source>
+        <source>Watch settings</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -2198,6 +2243,285 @@ exists - %2 bytes
     </message>
     <message>
         <source>Remove from the watch&apos;s list</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>WatchSettingsPage</name>
+    <message>
+        <source>Refresh the list of watches</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Watch settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Watch</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No watch paired</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>connected</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>not connected</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The watch keeps hanging up the moment it connects. That is what a watch does when it has forgotten this phone - for instance after a reset, an update, or pairing it with another phone. Remove it in Settings &gt; Bluetooth and pair it again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Switch watch</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 (in use)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Change watch</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pair a watch</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Paired · Connected</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Paired</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not paired - pair it in Settings &gt; Bluetooth first</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No Suunto watch found yet. Make sure the watch is on and nearby, and paired in Settings &gt; Bluetooth.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Forget this watch</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Forgetting %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Behaviour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Accept notifications on the watch</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The setting on the watch itself. Needed before the notification daemon can send anything.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The watch has not said: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>not asked yet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Updating GPS data…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Update GPS data</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Downloads the satellite predictions the watch uses to get a fix quickly, and writes them to it. Needs no Suunto account.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sync workouts when the watch connects</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Off by default: a sync is minutes of radio time, and the watch coming into range isn&apos;t always a reason to start one. Health data is not included - the health page has its own action for that.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Notifications</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The notification service is installed. The phone&apos;s own notifications are forwarded to the watch.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Forwarding the phone&apos;s notifications to the watch needs a small second package. It cannot be part of this app: seeing another app&apos;s notification needs a connection the sandbox will not relay. This app carries it and the system installs it - you will be asked to confirm.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reinstall the service</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Install the service</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>If the install is refused, allow untrusted software in Settings | Untrusted software, then try again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Send a test notification</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Notification title</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Testi</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Notification message</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Alarivin teksti</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Category</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Other</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Incoming call</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Missed call</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Social</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Schedule</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Email or message</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Send to watch</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Take it back</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Watch WiFi</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The watch downloads offline maps and GPS predictions over WiFi by itself. The network is stored here and handed to the watch; the passphrase goes into the same vault as the account&apos;s and is never shown again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stored: %1, with a passphrase</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stored: %1, open network</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Network name (SSID)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Passphrase</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stored - type to replace</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Leave empty for an open network</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save the network</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Talking to the watch…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Send to the watch</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Give the watch its cloud credentials</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Offline maps for the watch</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Let the watch fetch its weather</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Read the watch&apos;s weather state</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Read the watch&apos;s event log</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Read the watch&apos;s WiFi state</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Forget the network</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Update GPS data daily</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The first watch sync of each day also refreshes the watch&apos;s satellite predictions, so you never have to do it by hand. Needs no Suunto account.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Update the weather daily</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The first watch sync of each day also asks the watch to fetch a new forecast. The watch does it over its own WiFi, which has to be set up below, and this needs a Suunto account.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

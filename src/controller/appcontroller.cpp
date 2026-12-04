@@ -56,6 +56,7 @@
 #include "../fit/activity.h"
 #include "../fit/suuntosport.h"
 #include "../fit/fitencoder.h"
+#include "../cloud/endurainaccount.h"
 #include "../fit/watchactivity.h"
 
 #include <cctype>
@@ -1028,6 +1029,8 @@ AppController::AppController(QObject *parent)
     connect(this, &AppController::workoutSyncInProgressChanged, this, step);
     connect(this, &AppController::healthSyncInProgressChanged, this, step);
     connect(this, &AppController::uploadInProgressChanged, this, step);
+    connect(this, &AppController::gpsUpdateInProgressChanged, this, step);
+    connect(this, &AppController::wifiBusyChanged, this, step);
     // The WiFi transcript especially: it is hex, it is long, and reading it
     // off a phone screen and typing it out again is how a measurement
     // acquires typos. Jarno asked for this after transcribing three.
@@ -1089,8 +1092,15 @@ AppController::AppController(QObject *parent)
         m_coverAction = settings.value(QStringLiteral("cover/action"),
                                         QStringLiteral("watchWorkouts")).toString();
         m_syncOnConnect = settings.value(QStringLiteral("sync/onConnect"), false).toBool();
-        m_autoUploadSuunto =
+        m_dailyGps = settings.value(QStringLiteral("daily/gps"), false).toBool();
+        m_dailyWeather = settings.value(QStringLiteral("daily/weather"), false).toBool();
+        // "autoSuunto" is the workouts' switch under the name it was first
+        // stored by. Health data used to follow it, so until the person has
+        // chosen separately it still does.
+        m_autoUploadSuuntoWorkouts =
                 settings.value(QStringLiteral("upload/autoSuunto"), false).toBool();
+        m_autoUploadSuuntoHealth = settings.value(QStringLiteral("upload/autoSuuntoHealth"),
+                                                  m_autoUploadSuuntoWorkouts).toBool();
         m_wifiSsid = settings.value(QStringLiteral("wifi/ssid")).toString();
         // Whether the vault holds a passphrase is a note here rather than a
         // read of the vault: the page only asks to decide what to show, and
@@ -1100,6 +1110,20 @@ AppController::AppController(QObject *parent)
         m_baseMapEnabled = settings.value(QStringLiteral("map/enabled"), false).toBool();
         m_mapTileUrl = settings.value(QStringLiteral("map/tileUrl"), kDefaultMapTileUrl).toString();
     }
+
+    // The Endurain server account. Its own object, handed the store and the
+    // vault and told how to turn a workout into a file; it sends nothing
+    // unless the person has signed in and switched it on.
+    m_endurain = new EndurainAccount(m_workoutStore, m_healthStore, m_tokenVault,
+                                     settingsPath(), this);
+    m_endurain->setFileProvider([this](const QString &key, QString *extension) {
+        return endurainFile(key, extension);
+    });
+    // The sync chain waits on this the way it waits on the others.
+    connect(m_endurain, &EndurainAccount::uploadingChanged, this, [this]() {
+        if (!m_coverChain.isEmpty())
+            startNextCoverStep();
+    });
 
     // Until a watch's own table has been read, the compiled-in Race one
     // stands in - which is what every version before this used.
@@ -1353,6 +1377,7 @@ void AppController::selectWatch(const QString &objectPath, const QString &addres
     }
     m_pairedWatch = watch;
     m_watchConnected = false;
+    resetLinkHealth();
     subscribeWatchLink();
     // A different watch means a different field table. Whatever is in
     // hand belongs to the old one, so drop back to the built-in until
@@ -1418,6 +1443,7 @@ void AppController::forgetWatch()
     releaseWatchLink();
     m_pairedWatch = PairedWatch();
     m_watchConnected = false;
+    resetLinkHealth();
     subscribeWatchLink();
     emit pairedWatchChanged();
     emit watchConnectedChanged();
@@ -2244,6 +2270,14 @@ void AppController::finishLinkWait(bool up, const QString &error)
         waiter(up);
 }
 
+void AppController::resetLinkHealth()
+{
+    const bool wasLost = m_linkHealth.pairingLikelyLost();
+    m_linkHealth.reset();
+    if (wasLost)
+        emit pairingLikelyLostChanged();
+}
+
 void AppController::subscribeWatchLink()
 {
     if (m_pairedWatch.objectPath == m_linkSubscribedPath)
@@ -2268,10 +2302,30 @@ void AppController::onWatchPropertiesChanged(const QString &interface,
                                               const QStringList &invalidated)
 {
     Q_UNUSED(invalidated);
-    if (interface != QLatin1String("org.bluez.Device1")
-            || !changed.contains(QStringLiteral("Connected"))) {
+    if (interface != QLatin1String("org.bluez.Device1"))
         return;
+
+    // Watch for the watch refusing the pairing, whatever opened the link:
+    // the daemon's connection counts as much as ours. Connected first, as
+    // the two can arrive in one message and a link that came up and
+    // resolved must not be read the other way round.
+    const bool wasLost = m_linkHealth.pairingLikelyLost();
+    if (!m_linkClock.isValid())
+        m_linkClock.start();
+    if (changed.contains(QStringLiteral("Connected")))
+        m_linkHealth.connectedChanged(changed.value(QStringLiteral("Connected")).toBool(),
+                                      m_linkClock.elapsed());
+    if (changed.contains(QStringLiteral("ServicesResolved")))
+        m_linkHealth.servicesResolvedChanged(
+                changed.value(QStringLiteral("ServicesResolved")).toBool());
+    if (m_linkHealth.pairingLikelyLost() != wasLost) {
+        if (!wasLost)
+            qWarning() << "the watch keeps dropping the link at once; its pairing is probably gone";
+        emit pairingLikelyLostChanged();
     }
+
+    if (!changed.contains(QStringLiteral("Connected")))
+        return;
     const bool up = changed.value(QStringLiteral("Connected")).toBool();
     setWatchConnected(up);
     // A connection the daemon opened, or that came up on its own, ends a
@@ -2539,6 +2593,9 @@ void AppController::pollEphemerisDate(int format, int attempt)
         // to wait rather than a verdict.
         if (!date.isEmpty() && date != QLatin1String("N/A")) {
             const int seconds = attempt * kEphemerisPollMs / 1000;
+            // Marked before the finish: finishing is what lets the chain
+            // move on, and its next look at "what is due" must see this.
+            markDailyDone(QStringLiteral("gps"));
             finishGpsUpdate(seconds > 5
                     ? tr("GPS data updated - the watch reports %1, after %2 s of processing.")
                               .arg(date).arg(seconds)
@@ -3012,6 +3069,25 @@ QString AppController::sourceOfWorkout(const QString &key) const
             return w.source;
     }
     return QString();
+}
+
+QByteArray AppController::endurainFile(const QString &key, QString *extension) const
+{
+    if (extension)
+        *extension = QStringLiteral("fit");
+    QByteArray data;
+    if (!m_workoutStore->loadSmlSources(key, &data, nullptr) || data.isEmpty())
+        return QByteArray();
+
+    const QString source = m_workoutStore->sourceOf(key);
+    // An import already is a FIT file; a watch workout is written from the
+    // payload the watch sent. The same two paths as the FIT export on the
+    // workout's own page, so what Endurain gets is what that button writes.
+    if (source == QStringLiteral("fit"))
+        return data;
+    if (source == QStringLiteral("ble"))
+        return fitFromWatchWorkout(key, data);
+    return QByteArray();
 }
 
 QByteArray AppController::buildUploadZip(const QString &key) const
@@ -3569,6 +3645,8 @@ void AppController::reportWatchHealth()
                                 .arg(part(m_healthNights),
                                       part(m_healthRecovery),
                                       part(m_healthActivity)));
+    autoUploadHealthAfterSync();
+    dailyUpkeepAfterSync();
 }
 
 void AppController::uploadHealthToCloud()
@@ -3704,24 +3782,45 @@ void AppController::setCoverAction(const QString &action)
 
 void AppController::runSyncChain(const QString &name)
 {
+    // **Which accounts a sync reaches, and with what, is the person's choice,
+    // made on the Accounts page.** Each account has a switch for workouts and
+    // one for health data, and this chain sends nothing the switches do not
+    // name. Reading from the Suunto cloud is not sending, so that stays.
+    const bool cloud = m_cloudAccount.isSignedIn();
+    const bool suuntoWorkouts = m_autoUploadSuuntoWorkouts && cloud;
+    const bool suuntoHealth = m_autoUploadSuuntoHealth && cloud;
+    const bool endurainWorkouts = m_endurain->signedIn() && m_endurain->syncWorkouts();
+    const bool endurainHealth = m_endurain->signedIn() && m_endurain->syncHealth();
+
+    QStringList chain;
     if (name == QStringLiteral("watch")) {
-        m_coverChain = QStringList{ QStringLiteral("watchWorkouts"),
-                                     QStringLiteral("watchHealth") };
+        chain << QStringLiteral("watchWorkouts") << QStringLiteral("watchHealth");
     } else if (name == QStringLiteral("cloud")) {
-        m_coverChain = QStringList{ QStringLiteral("cloudWorkouts"),
-                                     QStringLiteral("cloudHealth"),
-                                     QStringLiteral("uploadWorkouts"),
-                                     QStringLiteral("uploadHealth") };
+        chain << QStringLiteral("cloudWorkouts") << QStringLiteral("cloudHealth");
     } else {
         // Both directions, the watch first: read what it has, then settle
         // up with the cloud in both directions.
-        m_coverChain = QStringList{ QStringLiteral("watchWorkouts"),
-                                     QStringLiteral("watchHealth"),
-                                     QStringLiteral("cloudWorkouts"),
-                                     QStringLiteral("cloudHealth"),
-                                     QStringLiteral("uploadWorkouts"),
-                                     QStringLiteral("uploadHealth") };
+        chain << QStringLiteral("watchWorkouts") << QStringLiteral("watchHealth")
+              << QStringLiteral("cloudWorkouts") << QStringLiteral("cloudHealth");
     }
+    // The watch is connected and read, which is the moment for the two things
+    // it has to be asked for. Only a chain that reads the watch has them.
+    if (name != QStringLiteral("cloud"))
+        chain << dailyDueSteps();
+    if (suuntoWorkouts && name != QStringLiteral("watch"))
+        chain << QStringLiteral("uploadWorkouts");
+    if (suuntoHealth && name != QStringLiteral("watch"))
+        chain << QStringLiteral("uploadHealth");
+    // Last, after the watch has been read: what it just handed over is what
+    // there is to send. The watch-only chain ends here too - an Endurain
+    // account is reached from a phone that has no Suunto account at all.
+    if (name != QStringLiteral("cloud")) {
+        if (endurainWorkouts)
+            chain << QStringLiteral("endurainUpload");
+        if (endurainHealth)
+            chain << QStringLiteral("endurainHealth");
+    }
+    m_coverChain = chain;
     startNextCoverStep();
 }
 
@@ -3742,8 +3841,10 @@ void AppController::startNextCoverStep()
 {
     // Anything running means this is not the moment: whichever flag is up
     // will call back here when it clears.
-    if (m_workoutSyncInProgress || m_healthSyncInProgress || m_uploadInProgress)
+    if (m_workoutSyncInProgress || m_healthSyncInProgress || m_uploadInProgress
+            || m_gpsUpdateInProgress || m_wifiBusy || m_endurain->uploading()) {
         return;
+    }
 
     while (!m_coverChain.isEmpty()) {
         const QString step = m_coverChain.takeFirst();
@@ -3789,6 +3890,30 @@ void AppController::startNextCoverStep()
             });
             return;
         }
+        if (step == QStringLiteral("dailyGps") || step == QStringLiteral("dailyWeather")) {
+            const bool gps = (step == QStringLiteral("dailyGps"));
+            if (m_pairedWatch.objectPath.isEmpty()) {
+                skip("no watch paired");
+                continue;
+            }
+            if (!gps && !m_cloudAccount.isSignedIn()) {
+                skip("not signed in");
+                continue;
+            }
+            ensureWatchLink([this, step, gps](bool up) {
+                if (!up) {
+                    qWarning().noquote() << QStringLiteral("sync chain: skipped %1 (watch not "
+                                                           "reachable)").arg(step);
+                    startNextCoverStep();
+                    return;
+                }
+                if (gps)
+                    updateWatchGps();
+                else
+                    syncWatchWeather();
+            });
+            return;
+        }
         if (step == QStringLiteral("cloudWorkouts")) {
             if (!m_cloudAccount.isSignedIn()) {
                 skip("not signed in");
@@ -3812,6 +3937,32 @@ void AppController::startNextCoverStep()
             }
             uploadAllWorkouts();
             return;
+        }
+        if (step == QStringLiteral("endurainUpload")) {
+            if (!m_endurain->signedIn() || !m_endurain->syncWorkouts()) {
+                skip("Endurain workouts are not switched on");
+                continue;
+            }
+            if (m_endurain->pendingCount() == 0) {
+                skip("nothing pending");
+                continue;
+            }
+            m_endurain->uploadPending();
+            // Started: the chain moves on when uploadingChanged says it is
+            // done. If it did not start (a message says why) carry on.
+            if (m_endurain->uploading())
+                return;
+            continue;
+        }
+        if (step == QStringLiteral("endurainHealth")) {
+            if (!m_endurain->signedIn() || !m_endurain->syncHealth()) {
+                skip("Endurain health data is not switched on");
+                continue;
+            }
+            m_endurain->uploadHealth(14);
+            if (m_endurain->uploading())
+                return;
+            continue;
         }
         if (step == QStringLiteral("uploadHealth")) {
             if (!m_cloudAccount.isSignedIn() || m_healthStore->pendingUploadCount() == 0) {
@@ -3847,13 +3998,23 @@ void AppController::setCoverSteps(bool enabled)
 }
 
 
-void AppController::setAutoUploadSuunto(bool enabled)
+void AppController::setAutoUploadSuuntoWorkouts(bool enabled)
 {
-    if (enabled == m_autoUploadSuunto)
+    if (enabled == m_autoUploadSuuntoWorkouts)
         return;
-    m_autoUploadSuunto = enabled;
+    m_autoUploadSuuntoWorkouts = enabled;
     QSettings(settingsPath(), QSettings::IniFormat)
             .setValue(QStringLiteral("upload/autoSuunto"), enabled);
+    emit autoUploadChanged();
+}
+
+void AppController::setAutoUploadSuuntoHealth(bool enabled)
+{
+    if (enabled == m_autoUploadSuuntoHealth)
+        return;
+    m_autoUploadSuuntoHealth = enabled;
+    QSettings(settingsPath(), QSettings::IniFormat)
+            .setValue(QStringLiteral("upload/autoSuuntoHealth"), enabled);
     emit autoUploadChanged();
 }
 
@@ -3862,12 +4023,31 @@ void AppController::autoUploadAfterSync(const QVector<QString> &keys)
     if (keys.isEmpty())
         return;
 
+    // Endurain's own switch decides; it keeps its own queue and ledger.
+    m_endurain->uploadIfEnabled();
+
     // The existing action, unchanged: it uploads every watch workout the
     // cloud hasn't taken, which after a sync is these and anything an
     // earlier sync left behind.
-    if (m_autoUploadSuunto && m_cloudAccount.isSignedIn() && !m_uploadInProgress
+    if (m_autoUploadSuuntoWorkouts && m_cloudAccount.isSignedIn() && !m_uploadInProgress
             && !m_workoutStore->keysPendingUpload().isEmpty()) {
         uploadAllWorkouts();
+    }
+}
+
+void AppController::autoUploadHealthAfterSync()
+{
+    // Inside a "Sync everything" the chain has its own steps for this, and
+    // starting an upload here as well would run it twice at once.
+    if (!m_coverChain.isEmpty())
+        return;
+
+    m_endurain->uploadHealthIfEnabled();
+
+    if (m_autoUploadSuuntoHealth && m_cloudAccount.isSignedIn() && !m_uploadInProgress
+            && !m_workoutSyncInProgress && !m_healthSyncInProgress
+            && m_healthStore->pendingUploadCount() > 0) {
+        uploadHealthToCloud();
     }
 }
 
@@ -4481,6 +4661,10 @@ void AppController::syncWatchWeather()
                 const QString hex = QString::fromLatin1(
                         QByteArray(reinterpret_cast<const char *>(body.data()),
                                     static_cast<int>(body.size())).toHex());
+                // The watch took the credential and the subscription; what
+                // it then fetches is its own business and is not knowable
+                // from here, so this is the most that "done" can mean.
+                markDailyDone(QStringLiteral("weather"));
                 finishWifi(tr("%1 Subscribed to /Weather/Sync (%2 bytes: %3). The watch "
                                "fetches the forecast itself over WiFi now that it has a "
                                "credential; look at its weather view in a minute.")
@@ -4819,6 +5003,70 @@ void AppController::setSyncOnConnect(bool enabled)
     QSettings(settingsPath(), QSettings::IniFormat)
             .setValue(QStringLiteral("sync/onConnect"), enabled);
     emit syncOnConnectChanged();
+}
+
+void AppController::setDailyGpsUpdate(bool enabled)
+{
+    if (enabled == m_dailyGps)
+        return;
+    m_dailyGps = enabled;
+    QSettings(settingsPath(), QSettings::IniFormat)
+            .setValue(QStringLiteral("daily/gps"), enabled);
+    emit dailyUpkeepChanged();
+}
+
+void AppController::setDailyWeatherSync(bool enabled)
+{
+    if (enabled == m_dailyWeather)
+        return;
+    m_dailyWeather = enabled;
+    QSettings(settingsPath(), QSettings::IniFormat)
+            .setValue(QStringLiteral("daily/weather"), enabled);
+    emit dailyUpkeepChanged();
+}
+
+bool AppController::dailyDone(const QString &kind) const
+{
+    // "<watch serial> <day>": a second watch has its own day, and a day is
+    // the phone's local calendar day, which is the one a person means.
+    const QString stamp = QStringLiteral("%1 %2").arg(
+            watchSerial(), QDate::currentDate().toString(Qt::ISODate));
+    return QSettings(settingsPath(), QSettings::IniFormat)
+                   .value(QStringLiteral("daily/last_") + kind).toString() == stamp;
+}
+
+void AppController::markDailyDone(const QString &kind)
+{
+    const QString stamp = QStringLiteral("%1 %2").arg(
+            watchSerial(), QDate::currentDate().toString(Qt::ISODate));
+    QSettings(settingsPath(), QSettings::IniFormat)
+            .setValue(QStringLiteral("daily/last_") + kind, stamp);
+}
+
+QStringList AppController::dailyDueSteps() const
+{
+    QStringList steps;
+    if (m_pairedWatch.objectPath.isEmpty())
+        return steps;
+    if (m_dailyGps && !dailyDone(QStringLiteral("gps")))
+        steps << QStringLiteral("dailyGps");
+    // The forecast is fetched by the watch with a credential from the Suunto
+    // account, so without one there is nothing to hand it.
+    if (m_dailyWeather && m_cloudAccount.isSignedIn() && !dailyDone(QStringLiteral("weather")))
+        steps << QStringLiteral("dailyWeather");
+    return steps;
+}
+
+void AppController::dailyUpkeepAfterSync()
+{
+    // Inside a chain the steps are already in it.
+    if (!m_coverChain.isEmpty())
+        return;
+    const QStringList due = dailyDueSteps();
+    if (due.isEmpty())
+        return;
+    m_coverChain = due;
+    startNextCoverStep();
 }
 
 QVariantMap AppController::coverSummary() const
@@ -7075,6 +7323,7 @@ void AppController::fetchWatchEntryAt(const QVector<QString> &logbookIds, int in
         for (const QString &logbookId : logbookIds)
             syncedKeys.append(QStringLiteral("ble_%1").arg(logbookId));
         autoUploadAfterSync(syncedKeys);
+        dailyUpkeepAfterSync();
 
         // **One line, always.** Success used to say nothing at all, which
         // is the wrong way round: the sync whose outcome a user wants

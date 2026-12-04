@@ -119,6 +119,29 @@ public:
     // upload puts them in the cloud in the order they happened.
     QVector<QString> keysPendingUpload() const;
 
+    // ---- the Endurain server -------------------------------------------
+    //
+    // Watch workouts and imported FIT files that have not been handed to it
+    // and are not set aside. Oldest first.
+    QVector<QString> keysPendingEndurain() const;
+    // "ble" for a watch workout, "fit" for an imported file, "cloud"; empty
+    // when there is no such workout.
+    QString sourceOf(const QString &key) const;
+    // state: "sent" with the server's activity id, or "baseline".
+    bool markEndurain(const QString &key, const QString &state, const QString &serverId,
+                      qint64 atMs, QString *error);
+    // "" when the workout is in neither state.
+    QString endurainState(const QString &key) const;
+    // Sets aside every workout that is on the phone now, so that switching
+    // the destination on sends what happens from here on and not the whole
+    // history. Returns how many were set aside.
+    int baselineEndurain(qint64 atMs);
+    int endurainBaselineCount() const;
+    // Lets the set-aside ones be sent after all. Returns how many.
+    int releaseEndurainBaseline();
+    // Forgets everything, for a different server or account.
+    bool clearEndurain();
+
 private:
     QString m_dbPath;
     QString m_connectionName;

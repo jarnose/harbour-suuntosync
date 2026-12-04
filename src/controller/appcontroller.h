@@ -3,6 +3,7 @@
 #include "../ble/sbemlayout.h"
 #include "../cloud/accountmeta.h"
 #include "../ble/bluezadapter.h"
+#include "../ble/linkhealth.h"
 #include "../ble/pairedwatch.h"
 #include "../notify/watchlink.h"
 
@@ -20,6 +21,7 @@
 #include <memory>
 
 class TokenVault;
+class EndurainAccount;
 class CloudAccountStore;
 class PairedWatchStore;
 class DeviceListModel;
@@ -45,6 +47,11 @@ class AppController : public QObject
     Q_PROPERTY(bool watchPaired READ isWatchPaired NOTIFY pairedWatchChanged)
     Q_PROPERTY(QString pairedWatchName READ pairedWatchName NOTIFY pairedWatchChanged)
     Q_PROPERTY(bool watchConnected READ isWatchConnected NOTIFY watchConnectedChanged)
+    // True once the watch has refused three connections in a row the way a
+    // watch does that has forgotten the pairing (see LinkHealth). The page
+    // says so and says what to do; it is a "may", because the app sees the
+    // shape of the failure and not its cause.
+    Q_PROPERTY(bool pairingLikelyLost READ isPairingLikelyLost NOTIFY pairingLikelyLostChanged)
     Q_PROPERTY(bool whiteboardReady READ isWhiteboardReady NOTIFY whiteboardReadyChanged)
     Q_PROPERTY(bool cloudLoginInProgress READ isCloudLoginInProgress NOTIFY cloudLoginInProgressChanged)
     Q_PROPERTY(QObject *workoutModel READ workoutModelObject CONSTANT)
@@ -86,6 +93,13 @@ class AppController : public QObject
     // the day's steps and last night's sleep mutually exclusive.
     Q_PROPERTY(bool coverSteps READ coverSteps WRITE setCoverSteps NOTIFY coverModeChanged)
     Q_PROPERTY(bool syncOnConnect READ syncOnConnect WRITE setSyncOnConnect NOTIFY syncOnConnectChanged)
+    // Two chores the watch has to be asked for, done by the first watch sync
+    // of each day so that nobody has to remember them. See
+    // dailyUpkeepAfterSync().
+    Q_PROPERTY(bool dailyGpsUpdate READ dailyGpsUpdate WRITE setDailyGpsUpdate
+                       NOTIFY dailyUpkeepChanged)
+    Q_PROPERTY(bool dailyWeatherSync READ dailyWeatherSync WRITE setDailyWeatherSync
+                       NOTIFY dailyUpkeepChanged)
     // The notification daemon, which is a second package this application
     // can carry and offer to install. See installNotifyService().
     Q_PROPERTY(bool notifyServiceInstallable READ isNotifyServiceInstallable CONSTANT)
@@ -100,9 +114,13 @@ class AppController : public QObject
     Q_PROPERTY(bool wifiKeyStored READ isWifiKeyStored NOTIFY wifiChanged)
     Q_PROPERTY(bool wifiBusy READ isWifiBusy NOTIFY wifiBusyChanged)
 
-    // Whether a finished watch sync uploads to the cloud by itself.
-    Q_PROPERTY(bool autoUploadSuunto READ autoUploadSuunto WRITE setAutoUploadSuunto
-                       NOTIFY autoUploadChanged)
+    // Whether a finished watch sync, and "Sync everything", send workouts
+    // and health data to the Suunto cloud by themselves. Two switches: they
+    // are different amounts of someone's data.
+    Q_PROPERTY(bool autoUploadSuuntoWorkouts READ autoUploadSuuntoWorkouts
+                       WRITE setAutoUploadSuuntoWorkouts NOTIFY autoUploadChanged)
+    Q_PROPERTY(bool autoUploadSuuntoHealth READ autoUploadSuuntoHealth
+                       WRITE setAutoUploadSuuntoHealth NOTIFY autoUploadChanged)
 
 public:
     explicit AppController(QObject *parent = nullptr);
@@ -119,6 +137,10 @@ public:
     bool isCloudSamplesInProgress() const { return m_cloudSamplesInProgress; }
     bool isHealthSyncInProgress() const { return m_healthSyncInProgress; }
     bool isUploadInProgress() const { return m_uploadInProgress; }
+    // The Endurain account, for QML to reach as its own object: it has a
+    // page's worth of state of its own, and is the first of several
+    // destinations.
+    EndurainAccount *endurainAccount() const { return m_endurain; }
     QString coverAction() const { return m_coverAction; }
     void setCoverAction(const QString &action);
 
@@ -184,6 +206,10 @@ public:
     // the watch happened to come into range is not obviously what someone
     // wants.
     bool syncOnConnect() const { return m_syncOnConnect; }
+    bool dailyGpsUpdate() const { return m_dailyGps; }
+    bool dailyWeatherSync() const { return m_dailyWeather; }
+    void setDailyGpsUpdate(bool enabled);
+    void setDailyWeatherSync(bool enabled);
     void setSyncOnConnect(bool enabled);
 
     // Summary for the cover, so CoverPage doesn't reach into models: the
@@ -199,6 +225,7 @@ public:
     bool isWatchPaired() const { return m_pairedWatch.isValid(); }
     QString pairedWatchName() const { return m_pairedWatch.name; }
     bool isWatchConnected() const { return m_watchConnected; }
+    bool isPairingLikelyLost() const { return m_linkHealth.pairingLikelyLost(); }
     bool isWhiteboardReady() const { return m_whiteboardReady; }
 
     // Populates deviceModel with devices already known to BlueZ (bonded in
@@ -667,8 +694,10 @@ public:
     // `label` is the display name the page already has for the activity;
     // the vocabulary lives in QML, so it comes from there rather than
     // being looked up again here.
-    bool autoUploadSuunto() const { return m_autoUploadSuunto; }
-    void setAutoUploadSuunto(bool enabled);
+    bool autoUploadSuuntoWorkouts() const { return m_autoUploadSuuntoWorkouts; }
+    void setAutoUploadSuuntoWorkouts(bool enabled);
+    bool autoUploadSuuntoHealth() const { return m_autoUploadSuuntoHealth; }
+    void setAutoUploadSuuntoHealth(bool enabled);
 
     // ---- the watch's WiFi ----
     QString wifiSsid() const { return m_wifiSsid; }
@@ -892,6 +921,7 @@ signals:
     void cloudAccountChanged();
     void cloudLoginInProgressChanged();
     void pairedWatchChanged();
+    void pairingLikelyLostChanged();
     void watchConnectedChanged();
     void whiteboardReadyChanged();
     void whiteboardTestResult(const QString &summary);
@@ -921,6 +951,7 @@ signals:
     void uploadInProgressChanged();
     void coverModeChanged();
     void syncOnConnectChanged();
+    void dailyUpkeepChanged();
     void notifyServiceSeenChanged();
     // -1 when the watch could not be asked at all, otherwise its own value.
     // `detail` says why on -1, because a switch that is simply absent is
@@ -939,6 +970,7 @@ private slots:
                                    const QStringList &invalidated);
 
 private:
+    void resetLinkHealth();
     void onDeviceUpdated(const BluezAdapter::Device &device);
     void onConnectFinished(const QString &objectPath, bool ok, const QString &error,
                             const QString &errorName);
@@ -991,6 +1023,7 @@ private:
     void releaseWatchLink();
 
     TokenVault *m_tokenVault;
+    EndurainAccount *m_endurain = nullptr;
     CloudAccountStore *m_cloudAccountStore;
     CloudAccount m_cloudAccount;
     SuuntoCloudClient *m_cloudClient;
@@ -1001,6 +1034,8 @@ private:
     PairedWatchStore *m_pairedWatchStore;
     PairedWatch m_pairedWatch;
     bool m_watchConnected = false;
+    LinkHealth m_linkHealth;
+    QElapsedTimer m_linkClock;
     // How many of the watch's entries the last sync skipped as already
     // stored, so the summary can say so. Carried on the controller rather
     // than threaded through fetchWatchEntryAt()'s recursion, which already
@@ -1060,7 +1095,8 @@ private:
     bool m_recordsSyncInProgress = false;
     bool m_suuntoPlusBusy = false;
     bool m_storeBusy = false;
-    bool m_autoUploadSuunto = false;
+    bool m_autoUploadSuuntoWorkouts = false;
+    bool m_autoUploadSuuntoHealth = false;
     QVariantList m_mapCatalogue;
     QVariantList m_mapLibrary;
     bool m_mapsBusy = false;
@@ -1130,6 +1166,8 @@ private:
     QString m_coverMode;
     bool m_coverSteps = false;
     bool m_syncOnConnect = false;
+    bool m_dailyGps = false;
+    bool m_dailyWeather = false;
 
     HealthStore *m_healthStore;
     bool m_healthSyncInProgress = false;
@@ -1208,6 +1246,9 @@ private:
     // The next step of a cover chain, when nothing else is running. Called
     // again by whichever "in progress" signal clears.
     void startNextCoverStep();
+    // A stored workout as the file Endurain is sent: the bytes and "fit".
+    // Empty for one that has no recording to make a file from.
+    QByteArray endurainFile(const QString &key, QString *extension) const;
     QString wifiEnablePath() const;
     // The three steps of sendWifiToWatch(), each its own method because
     // every one of them waits for the watch: switch WiFi on, fetch the
@@ -1232,6 +1273,25 @@ private:
     // to the Suunto cloud without being asked. Takes the keys that sync
     // actually stored, because that is what the setting is about.
     void autoUploadAfterSync(const QVector<QString> &keys);
+    // The end of a watch health sync: sends what the accounts that want
+    // health data have not got.
+    void autoUploadHealthAfterSync();
+
+    // **The first watch sync of the day also refreshes what the watch is
+    // told to fetch**: the satellite predictions and the forecast. Each has
+    // its own switch (Watch settings). "Done today" is remembered per watch
+    // and per local calendar day, and only a *success* is remembered - a day
+    // whose attempt failed is tried again by the next sync rather than given
+    // up on until tomorrow.
+    //
+    // dailyDueSteps() names the chain steps that are due now; the chain
+    // appends them after the watch has been read, and a sync that is not in
+    // a chain (the health page's own, a sync on connect) runs them itself
+    // from dailyUpkeepAfterSync().
+    QStringList dailyDueSteps() const;
+    void dailyUpkeepAfterSync();
+    bool dailyDone(const QString &kind) const;
+    void markDailyDone(const QString &kind);
     // A watch workout's stored payload, written as a FIT file: the samples
     // from the payload itself and the summary from the row, because a
     // watch workout's ascent, descent and energy are the watch's own

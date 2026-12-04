@@ -19,7 +19,7 @@ Installing a local package needs **developer mode** (Settings → Developer
 tools), because it goes through `devel-su`:
 
 ```
-devel-su pkcon install-local -y harbour-suuntosync-1.6.5-1.aarch64.rpm
+devel-su pkcon install-local -y harbour-suuntosync-1.7.0-1.aarch64.rpm
 ```
 
 `pkcon` will say the package is untrusted. It is right: these are CI
@@ -37,7 +37,7 @@ own traffic.
 What changed is that it is no longer something to go and find. The
 application carries that package inside itself and offers to install it:
 
-> **Settings → Notifications → Install the service**
+> **Settings → Watch settings → Notifications → Install the service**
 
 The phone's own installer asks you to confirm — the application does not
 install anything itself, it writes the package out and asks the system to
@@ -128,7 +128,7 @@ the cloud session key all stay on the phone.
 
 A deliberate clean-up, in this order:
 
-1. In the app, **sign out** of the Suunto account (Settings → the account),
+1. In the app, **sign out** of the Suunto account (Settings → Accounts),
    and if a Wi-Fi network was saved for the watch, **"Forget the
    network"**. Both delete a secret from the Sailfish Secrets store, which
    is a separate daemon's storage that neither an uninstall nor the `rm`
@@ -262,11 +262,36 @@ Confirmed on real hardware, not just in tests:
   a 9 Baro in 0x0d and 0x15 — so the field table is read off whichever
   watch is connected (`/Logbook/byId/<id>/Descriptors`) rather than
   compiled in. See `docs/sbem-chunk-map.md`.
-- **Two watches at once.** Both are remembered and switched in Settings,
+- **Two watches at once.** Both are remembered and switched in Watch settings,
   which matters because they decode
   differently: each one's field table is kept per address, so switching back
   does not mean fetching it again. The daemon follows the switch, and
-  Settings can forget a watch outright.
+  Watch settings can forget a watch outright.
+- **Accounts, and what "Sync everything" reaches.** Settings has two pages
+  under it: *Accounts* and *Watch settings*. Accounts holds the Suunto sign-in
+  and an Endurain server sign-in (PKCE, as Endurain's own mobile app does it,
+  against the released 0.20 API). Each account has two switches, one for
+  **workouts** and one for **health data**: with a switch on, "Sync
+  everything" and the cover button send that kind of data to that account,
+  and every watch sync (workouts) or health sync (health data) sends what is
+  new; with it off nothing of that kind is sent there unless you send it.
+  Reading from the Suunto cloud is not sending and is not affected. (The
+  Suunto health switch starts out following the workouts switch, because
+  health data used to follow it.) Endurain gets each watch workout as a FIT
+  file, written from the stored recording (the same file the workout page's
+  FIT export writes), under an idempotency key, and a workout is marked sent
+  only when the server's import job says it completed. Switching workouts on
+  does **not** send the history: what is on the phone at that moment is held
+  back, and one button sends it deliberately. Health data goes to Endurain's
+  sleep and steps records (`POST /health/sleep`, `/health/steps`), built from
+  the phone's own store the way harbour-endurain builds them from the Suunto
+  cloud: one record per night (stages, time in each, heart rate, SpO2, naps)
+  and one per day (steps). Endurain files a record by its date and a post
+  replaces the one for that date, so there is no ledger: the server is asked
+  what it holds and only nights and days that differ are written. The
+  automatic path covers the last 14 days; a button sends everything stored.
+  Recovery balance, stress and HRV have no place in Endurain and are not
+  sent. Not verified against a live Endurain server from this app.
 - **Workouts from the Suunto cloud**, with route, training metrics, sample
   data and laps — automatic and manual ones, which the cloud keeps as two
   parallel partitions of the same workout rather than one sequence, so they
@@ -291,7 +316,7 @@ Confirmed on real hardware, not just in tests:
   showed it is a server-side time and not the recording time, and then
   editing a three-month-old workout and syncing showed which one: the
   last-modified time. So an ordinary sync brings back edits as well as new
-  workouts, and the full re-fetch in Settings is for a local copy that is
+  workouts, and the full re-fetch in Accounts is for a local copy that is
   damaged rather than merely stale.
 - **Uploading a watch-recorded workout to the cloud.** The watch's SBEM
   payload is converted to the JSON the cloud expects, zipped and posted. A
@@ -302,7 +327,7 @@ Confirmed on real hardware, not just in tests:
   because the watch prunes its own logbook and the phone's copy can be the
   only one left.
 - **GPS assist data to the watch**, which is what makes it find satellites
-  in seconds. Settings has an "Update GPS data" button: it asks the watch
+  in seconds. Watch settings has an "Update GPS data" button: it asks the watch
   which of four formats it wants, downloads that one and writes it across
   in 453-byte chunks. Confirmed on both watches: each one's ephemeris date
   moved to the current day. So the WiFi handshake the official app uses
@@ -310,6 +335,11 @@ Confirmed on real hardware, not just in tests:
   watch validates the data on its own time — seconds on a Race, minutes on
   a 9 Baro — so the date is polled rather than read once. **Needs no
   Suunto account**: the assist-data endpoints take no credential.
+  Two switches next to it, "Update GPS data daily" and "Update the weather
+  daily", make the first watch sync of each local day do both without being
+  asked (the weather one needs a Suunto account and the watch's own WiFi). Only
+  a success counts as done for the day, so a failed attempt is retried by the
+  next sync; the day is remembered per watch.
 - **Phone notifications on the watch.** A text message arriving on the phone
   appears on the watch, with the app closed and nothing to press — and
   disappears from the watch when it is dismissed on the phone. Missed calls,
@@ -615,7 +645,7 @@ for a background process to leave a trail.
 
 Most golden-vector tests need fixtures that are **not** in this repository —
 they are real captures containing GPS tracks and sleep data. See
-`tests/README.md`. CI runs the fifteen suites that need none; the rest run on the
+`tests/README.md`. CI runs the seventeen suites that need none; the rest run on the
 machine the captures live on. The newer ones are written to be in the first
 group where they can be: the vector-tile suite builds a tile byte by byte and
 inlines it as hex, so its exact checks run everywhere and only its feature

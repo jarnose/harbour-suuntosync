@@ -10,6 +10,7 @@
 #include <QLocale>
 #include <QTranslator>
 
+#include "cloud/endurainaccount.h"
 #include "controller/appcontroller.h"
 #include "map/mapcanvas.h"
 
@@ -89,6 +90,11 @@ int main(int argc, char *argv[])
 
     AppController controller;
     view->rootContext()->setContextProperty(QStringLiteral("AppController"), &controller);
+    // The Endurain account is its own object, not a block of AppController's
+    // properties: it has a page of state of its own, and more accounts are
+    // expected to follow it.
+    view->rootContext()->setContextProperty(QStringLiteral("Endurain"),
+                                            controller.endurainAccount());
 
     view->setSource(SailfishApp::pathToMainQml());
     view->show();

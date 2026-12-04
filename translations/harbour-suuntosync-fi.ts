@@ -2,6 +2,125 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="fi_FI">
 <context>
+    <name>AccountsPage</name>
+    <message>
+        <source>Accounts</source>
+        <translation>Tilit</translation>
+    </message>
+    <message>
+        <source>Suunto</source>
+        <translation>Suunto</translation>
+    </message>
+    <message>
+        <source>Not signed in. The app works without an account - signing in adds cloud workouts and lets you upload.</source>
+        <translation>Ei kirjautunut. Sovellus toimii ilman tiliä – kirjautuminen tuo pilviharjoitukset ja mahdollistaa lähetyksen.</translation>
+    </message>
+    <message>
+        <source>Sign out</source>
+        <translation>Kirjaudu ulos</translation>
+    </message>
+    <message>
+        <source>Sign in</source>
+        <translation>Kirjaudu</translation>
+    </message>
+    <message>
+        <source>A normal sync asks the cloud only for what is new or changed, including workouts edited elsewhere. Fetch everything again only if this phone&apos;s copy looks wrong.</source>
+        <translation>Tavallinen synkronointi hakee pilvestä vain uudet ja muuttuneet, myös muualla muokatut harjoitukset. Hae kaikki uudelleen vain jos tämän puhelimen kopio näyttää väärältä.</translation>
+    </message>
+    <message>
+        <source>Fetching…</source>
+        <translation>Haetaan…</translation>
+    </message>
+    <message>
+        <source>Fetch all workouts again</source>
+        <translation>Hae kaikki harjoitukset uudelleen</translation>
+    </message>
+    <message>
+        <source>Endurain</source>
+        <translation>Endurain</translation>
+    </message>
+    <message>
+        <source>Your own Endurain server. Signing in lets the app send your workouts to it as FIT files.</source>
+        <translation>Oma Endurain-palvelimesi. Kirjautumisen jälkeen sovellus voi lähettää harjoituksesi sinne FIT-tiedostoina.</translation>
+    </message>
+    <message>
+        <source>Server address</source>
+        <translation>Palvelimen osoite</translation>
+    </message>
+    <message>
+        <source>endurain.example.com</source>
+        <translation>endurain.example.com</translation>
+    </message>
+    <message>
+        <source>User name</source>
+        <translation>Käyttäjätunnus</translation>
+    </message>
+    <message>
+        <source>Password</source>
+        <translation>Salasana</translation>
+    </message>
+    <message>
+        <source>Code from your authenticator app</source>
+        <translation>Todennussovelluksen koodi</translation>
+    </message>
+    <message>
+        <source>Send the code</source>
+        <translation>Lähetä koodi</translation>
+    </message>
+    <message>
+        <source>%1 on %2</source>
+        <translation>%1 palvelimella %2</translation>
+    </message>
+    <message>
+        <source>Sends watch workouts to Endurain during &quot;Sync everything&quot; and from the cover, and after every watch sync. What is already on the phone when you switch this on is not sent unless you choose to send it.</source>
+        <translation>Lähettää kellon harjoitukset Enduraiin toiminnoissa &quot;Synkronoi kaikki&quot; ja kannesta sekä jokaisen kellosynkronoinnin jälkeen. Se, mitä puhelimessa jo on tämän kytkemisen hetkellä, ei lähde, ellet erikseen valitse sen lähettämistä.</translation>
+    </message>
+    <message>
+        <source>%1 workouts are waiting to be sent.</source>
+        <translation>%1 harjoitusta odottaa lähetystä.</translation>
+    </message>
+    <message>
+        <source>Nothing is waiting to be sent.</source>
+        <translation>Mikään ei odota lähetystä.</translation>
+    </message>
+    <message>
+        <source>Sending…</source>
+        <translation>Lähetetään…</translation>
+    </message>
+    <message>
+        <source>Send them now</source>
+        <translation>Lähetä ne nyt</translation>
+    </message>
+    <message>
+        <source>Send the %1 older workouts too</source>
+        <translation>Lähetä myös %1 vanhempaa harjoitusta</translation>
+    </message>
+    <message>
+        <source>Send workouts automatically</source>
+        <translation>Lähetä harjoitukset automaattisesti</translation>
+    </message>
+    <message>
+        <source>Sends watch workouts to the Suunto cloud during &quot;Sync everything&quot; and from the cover, and uploads new ones after every watch sync, without asking. Off: nothing is sent unless you send it.</source>
+        <translation>Lähettää kellon harjoitukset Suunto-pilveen toiminnolla ”Synkronoi kaikki” ja kannesta sekä lähettää uudet jokaisen kellosynkronoinnin jälkeen kysymättä. Pois päältä: mitään ei lähetetä, ellet itse lähetä.</translation>
+    </message>
+    <message>
+        <source>Send health data automatically</source>
+        <translation>Lähetä terveystiedot automaattisesti</translation>
+    </message>
+    <message>
+        <source>Sends the sleep, recovery and steps read from the watch to the Suunto cloud during &quot;Sync everything&quot; and after every health sync.</source>
+        <translation>Lähettää kellosta luetun unen, palautumisen ja askeleet Suunto-pilveen toiminnolla ”Synkronoi kaikki” ja jokaisen terveystietojen synkronoinnin jälkeen.</translation>
+    </message>
+    <message>
+        <source>Writes your nights and daily step counts from the last two weeks into Endurain&apos;s sleep and steps records, during &quot;Sync everything&quot; and after every health sync. A record for a date that differs replaces the one Endurain has. Recovery and stress have no place in Endurain.</source>
+        <translation>Kirjoittaa viimeisen kahden viikon yöunet ja päivittäiset askelmäärät Endurainin uni- ja askeltietoihin toiminnolla ”Synkronoi kaikki” ja jokaisen terveystietojen synkronoinnin jälkeen. Jos päivän tieto eroaa, se korvaa Endurainissa olevan. Palautumiselle ja stressille ei ole paikkaa Endurainissa.</translation>
+    </message>
+    <message>
+        <source>Send all health data now</source>
+        <translation>Lähetä kaikki terveystiedot nyt</translation>
+    </message>
+</context>
+<context>
     <name>AppController</name>
     <message>
         <source>Failed to open database: %1</source>
@@ -868,6 +987,183 @@ löytyy - %2 tavua
     </message>
 </context>
 <context>
+    <name>EndurainAccount</name>
+    <message>
+        <source>The Endurain session has ended - sign in again.</source>
+        <translation>Endurain-istunto on päättynyt – kirjaudu uudelleen.</translation>
+    </message>
+    <message>
+        <source>Sign in to Endurain first.</source>
+        <translation>Kirjaudu ensin Enduraiin.</translation>
+    </message>
+    <message>
+        <source>%1 workouts already on the phone are not sent automatically. You can send them below.</source>
+        <translation>%1 puhelimessa jo olevaa harjoitusta ei lähetetä automaattisesti. Voit lähettää ne alta.</translation>
+    </message>
+    <message>
+        <source>Enter the server address, the user name and the password.</source>
+        <translation>Anna palvelimen osoite, käyttäjätunnus ja salasana.</translation>
+    </message>
+    <message>
+        <source>Signing in…</source>
+        <translation>Kirjaudutaan…</translation>
+    </message>
+    <message>
+        <source>Enter the code from your authenticator app.</source>
+        <translation>Anna todennussovelluksen koodi.</translation>
+    </message>
+    <message>
+        <source>The server did not accept the sign-in: %1</source>
+        <translation>Palvelin ei hyväksynyt kirjautumista: %1</translation>
+    </message>
+    <message>
+        <source>Could not sign in: %1</source>
+        <translation>Kirjautuminen ei onnistunut: %1</translation>
+    </message>
+    <message>
+        <source>Signed in to %1 as %2.</source>
+        <translation>Kirjauduttu palvelimelle %1 käyttäjänä %2.</translation>
+    </message>
+    <message>
+        <source>Signed out of Endurain.</source>
+        <translation>Kirjauduttu ulos Endurainista.</translation>
+    </message>
+    <message>
+        <source>Could not store the Endurain session: %1</source>
+        <translation>Endurain-istuntoa ei voitu tallentaa: %1</translation>
+    </message>
+    <message>
+        <source>Could not read the stored Endurain session: %1</source>
+        <translation>Tallennettua Endurain-istuntoa ei voitu lukea: %1</translation>
+    </message>
+    <message>
+        <source>it is empty</source>
+        <translation>se on tyhjä</translation>
+    </message>
+    <message>
+        <source>Sending %1 older workouts.</source>
+        <translation>Lähetetään %1 vanhempaa harjoitusta.</translation>
+    </message>
+    <message>
+        <source>Nothing to send - every workout is already on the server.</source>
+        <translation>Ei mitään lähetettävää – kaikki harjoitukset ovat jo palvelimella.</translation>
+    </message>
+    <message>
+        <source>there is no session - sign in again</source>
+        <translation>istuntoa ei ole – kirjaudu uudelleen</translation>
+    </message>
+    <message>
+        <source>the server&apos;s answer named no import job</source>
+        <translation>palvelimen vastauksessa ei ollut tuontitehtävää</translation>
+    </message>
+    <message>
+        <source>the session has ended - sign in again</source>
+        <translation>istunto on päättynyt – kirjaudu uudelleen</translation>
+    </message>
+    <message>
+        <source>the server lost track of an import</source>
+        <translation>palvelin hukkasi tuonnin</translation>
+    </message>
+    <message>
+        <source>the import failed</source>
+        <translation>tuonti epäonnistui</translation>
+    </message>
+    <message>
+        <source>an import is still running on the server</source>
+        <translation>tuonti on yhä kesken palvelimella</translation>
+    </message>
+    <message>
+        <source>Sent %1 workouts to Endurain, then stopped: %2</source>
+        <translation>Lähetettiin %1 harjoitusta Enduraiin, sitten pysähdyttiin: %2</translation>
+    </message>
+    <message>
+        <source>Sent %1 workouts to Endurain. %2 could not be sent.</source>
+        <translation>Lähetettiin %1 harjoitusta Enduraiin. %2 ei voitu lähettää.</translation>
+    </message>
+    <message>
+        <source>Sent %1 workouts to Endurain.</source>
+        <translation>Lähetettiin %1 harjoitusta Enduraiin.</translation>
+    </message>
+    <message>
+        <source>Wrote %1 health records to Endurain, then stopped: %2</source>
+        <translation>Kirjoitettiin %1 terveystietuetta Endurainiin ja pysähdyttiin: %2</translation>
+    </message>
+    <message>
+        <source>Wrote %1 health records to Endurain. %2 could not be written: %3</source>
+        <translation>Kirjoitettiin %1 terveystietuetta Endurainiin. %2 ei voitu kirjoittaa: %3</translation>
+    </message>
+    <message>
+        <source>Endurain already has the health records.</source>
+        <translation>Endurainissa on jo kaikki terveystiedot.</translation>
+    </message>
+    <message>
+        <source>Wrote %1 health records to Endurain.</source>
+        <translation>Kirjoitettiin %1 terveystietuetta Endurainiin.</translation>
+    </message>
+</context>
+<context>
+    <name>EndurainClient</name>
+    <message>
+        <source>Server returned HTTP %1</source>
+        <translation>Palvelin vastasi HTTP %1</translation>
+    </message>
+    <message>
+        <source>Not signed in</source>
+        <translation>Ei kirjautunut</translation>
+    </message>
+    <message>
+        <source>The session has ended - sign in again</source>
+        <translation>Istunto on päättynyt – kirjaudu uudelleen</translation>
+    </message>
+    <message>
+        <source>Could not renew the session</source>
+        <translation>Istuntoa ei voitu uusia</translation>
+    </message>
+    <message>
+        <source>No server address set</source>
+        <translation>Palvelimen osoitetta ei ole asetettu</translation>
+    </message>
+    <message>
+        <source>The sign-in was not started</source>
+        <translation>Kirjautumista ei aloitettu</translation>
+    </message>
+    <message>
+        <source>The server&apos;s answer was not understood</source>
+        <translation>Palvelimen vastausta ei ymmärretty</translation>
+    </message>
+    <message>
+        <source>There is no file to send</source>
+        <translation>Lähetettävää tiedostoa ei ole</translation>
+    </message>
+</context>
+<context>
+    <name>EndurainHealthSender</name>
+    <message>
+        <source>the session has ended - sign in again</source>
+        <translation>istunto on päättynyt – kirjaudu uudelleen</translation>
+    </message>
+    <message>
+        <source>could not read Endurain&apos;s health records: %1</source>
+        <translation>Endurainin terveystietueita ei voitu lukea: %1</translation>
+    </message>
+    <message>
+        <source>Endurain keeps asking for a pause</source>
+        <translation>Endurain pyytää yhä taukoa</translation>
+    </message>
+    <message>
+        <source>Endurain is not answering (%1)</source>
+        <translation>Endurain ei vastaa (%1)</translation>
+    </message>
+    <message>
+        <source>last %1 days</source>
+        <translation>viimeiset %1 päivää</translation>
+    </message>
+    <message>
+        <source>all</source>
+        <translation>kaikki</translation>
+    </message>
+</context>
+<context>
     <name>HealthPage</name>
     <message>
         <source>%1 h %2 min</source>
@@ -1096,6 +1392,10 @@ löytyy - %2 tavua
         <translation>%1 · Ei yhteyttä</translation>
     </message>
     <message>
+        <source>The watch may have forgotten this phone. Remove it in Settings &gt; Bluetooth and pair it again.</source>
+        <translation>Kello on ehkä unohtanut tämän puhelimen. Poista se kohdasta Asetukset &gt; Bluetooth ja pariuta uudelleen.</translation>
+    </message>
+    <message>
         <source>Signed in as %1</source>
         <translation>Kirjautuneena: %1</translation>
     </message>
@@ -1181,6 +1481,10 @@ löytyy - %2 tavua
     <message>
         <source>Sync with the cloud</source>
         <translation>Synkronoi pilven kanssa</translation>
+    </message>
+    <message>
+        <source>Sending to Endurain…</source>
+        <translation>Lähetetään Enduraiin…</translation>
     </message>
 </context>
 <context>
@@ -1531,89 +1835,6 @@ löytyy - %2 tavua
     </message>
 </context>
 <context>
-    <name>PairingPage</name>
-    <message>
-        <source>Pair a watch</source>
-        <translation>Parita kello</translation>
-    </message>
-    <message>
-        <source>Notification title</source>
-        <translation>Ilmoituksen otsikko</translation>
-    </message>
-    <message>
-        <source>Testi</source>
-        <translation>Testi</translation>
-    </message>
-    <message>
-        <source>Notification message</source>
-        <translation>Ilmoituksen teksti</translation>
-    </message>
-    <message>
-        <source>Alarivin teksti</source>
-        <translation>Alarivin teksti</translation>
-    </message>
-    <message>
-        <source>Category</source>
-        <translation>Kategoria</translation>
-    </message>
-    <message>
-        <source>Other</source>
-        <translation>Muu</translation>
-    </message>
-    <message>
-        <source>Incoming call</source>
-        <translation>Saapuva puhelu</translation>
-    </message>
-    <message>
-        <source>Missed call</source>
-        <translation>Vastaamaton puhelu</translation>
-    </message>
-    <message>
-        <source>Social</source>
-        <translation>Sosiaalinen</translation>
-    </message>
-    <message>
-        <source>Schedule</source>
-        <translation>Kalenteri</translation>
-    </message>
-    <message>
-        <source>Email or message</source>
-        <translation>Sähköposti tai viesti</translation>
-    </message>
-    <message>
-        <source>Send to watch</source>
-        <translation>Lähetä kelloon</translation>
-    </message>
-    <message>
-        <source>Take it back</source>
-        <translation>Poista kellosta</translation>
-    </message>
-    <message>
-        <source>Refresh</source>
-        <translation>Päivitä</translation>
-    </message>
-    <message>
-        <source>Paired · Connected</source>
-        <translation>Paritettu · Yhdistetty</translation>
-    </message>
-    <message>
-        <source>Paired</source>
-        <translation>Paritettu</translation>
-    </message>
-    <message>
-        <source>Not paired - pair it in Settings &gt; Bluetooth first</source>
-        <translation>Ei paritettu – parita ensin Asetukset &gt; Bluetooth</translation>
-    </message>
-    <message>
-        <source>No Suunto watch found yet</source>
-        <translation>Suunto-kelloa ei vielä löytynyt</translation>
-    </message>
-    <message>
-        <source>Make sure the watch is on and nearby, and paired in Settings &gt; Bluetooth</source>
-        <translation>Varmista että kello on päällä ja lähellä, ja paritettu Asetukset &gt; Bluetooth -valikossa</translation>
-    </message>
-</context>
-<context>
     <name>RecordsPage</name>
     <message>
         <source>Longest distance</source>
@@ -1704,40 +1925,8 @@ löytyy - %2 tavua
 <context>
     <name>SettingsPage</name>
     <message>
-        <source>Fetching…</source>
-        <translation>Haetaan…</translation>
-    </message>
-    <message>
-        <source>Fetch all workouts again</source>
-        <translation>Hae kaikki harjoitukset uudelleen</translation>
-    </message>
-    <message>
         <source>Settings</source>
         <translation>Asetukset</translation>
-    </message>
-    <message>
-        <source>Suunto account</source>
-        <translation>Suunto-tili</translation>
-    </message>
-    <message>
-        <source>Not signed in. The app works without an account - signing in adds cloud workouts and lets you upload.</source>
-        <translation>Ei kirjautunut. Sovellus toimii ilman tiliä – kirjautuminen tuo pilviharjoitukset ja mahdollistaa lähetyksen.</translation>
-    </message>
-    <message>
-        <source>Sign out</source>
-        <translation>Kirjaudu ulos</translation>
-    </message>
-    <message>
-        <source>Sign in</source>
-        <translation>Kirjaudu</translation>
-    </message>
-    <message>
-        <source>A normal sync asks the cloud only for what is new or changed, including workouts edited elsewhere. Fetch everything again only if this phone&apos;s copy looks wrong.</source>
-        <translation>Tavallinen synkronointi hakee pilvestä vain uudet ja muuttuneet, myös muualla muokatut harjoitukset. Hae kaikki uudelleen vain jos tämän puhelimen kopio näyttää väärältä.</translation>
-    </message>
-    <message>
-        <source>Watch</source>
-        <translation>Kello</translation>
     </message>
     <message>
         <source>No watch paired</source>
@@ -1750,66 +1939,6 @@ löytyy - %2 tavua
     <message>
         <source>not connected</source>
         <translation>ei yhteyttä</translation>
-    </message>
-    <message>
-        <source>Switch watch</source>
-        <translation>Vaihda kelloa</translation>
-    </message>
-    <message>
-        <source>%1 (in use)</source>
-        <translation>%1 (käytössä)</translation>
-    </message>
-    <message>
-        <source>Change watch</source>
-        <translation>Vaihda kello</translation>
-    </message>
-    <message>
-        <source>Pair a watch</source>
-        <translation>Parita kello</translation>
-    </message>
-    <message>
-        <source>Forget this watch</source>
-        <translation>Unohda tämä kello</translation>
-    </message>
-    <message>
-        <source>Forgetting %1</source>
-        <translation>Unohdetaan %1</translation>
-    </message>
-    <message>
-        <source>Accept notifications on the watch</source>
-        <translation>Ota ilmoitukset vastaan kellossa</translation>
-    </message>
-    <message>
-        <source>The setting on the watch itself. Needed before the notification daemon can send anything.</source>
-        <translation>Kellon oma asetus. Pitää olla päällä ennen kuin ilmoitusdaemon voi lähettää mitään.</translation>
-    </message>
-    <message>
-        <source>The watch has not said: %1</source>
-        <translation>Kello ei ole kertonut: %1</translation>
-    </message>
-    <message>
-        <source>not asked yet</source>
-        <translation>ei kysytty vielä</translation>
-    </message>
-    <message>
-        <source>Update GPS data</source>
-        <translation>Päivitä GPS-data</translation>
-    </message>
-    <message>
-        <source>Updating GPS data…</source>
-        <translation>Päivitetään GPS-dataa…</translation>
-    </message>
-    <message>
-        <source>Downloads the satellite predictions the watch uses to get a fix quickly, and writes them to it. Needs no Suunto account.</source>
-        <translation>Lataa satelliittiennusteet joilla kello saa paikannuksen nopeasti, ja kirjoittaa ne kelloon. Ei vaadi Suunto-tiliä.</translation>
-    </message>
-    <message>
-        <source>Sync workouts when the watch connects</source>
-        <translation>Synkronoi harjoitukset kun kello yhdistyy</translation>
-    </message>
-    <message>
-        <source>Off by default: a sync is minutes of radio time, and the watch coming into range isn&apos;t always a reason to start one. Health data is not included - the health page has its own action for that.</source>
-        <translation>Pois päältä oletuksena: synkronointi on minuutteja radioaikaa, eikä kellon tuleminen kantamaan ole aina syy aloittaa sitä. Terveysdata ei kuulu tähän - sille on oma toiminto terveys-sivulla.</translation>
     </message>
     <message>
         <source>Map</source>
@@ -1872,90 +2001,6 @@ löytyy - %2 tavua
         <translation>Synkronoi harjoitukset ja terveysdatan Suunto-kellon kanssa Bluetoothilla sekä Suunto-pilven kanssa. Ei liity Suuntoon eikä ole sen hyväksymä.</translation>
     </message>
     <message>
-        <source>Sending workouts onwards</source>
-        <translation>Harjoitusten lähettäminen eteenpäin</translation>
-    </message>
-    <message>
-        <source>Send to Suunto after a sync</source>
-        <translation>Lähetä Suuntoon synkronoinnin jälkeen</translation>
-    </message>
-    <message>
-        <source>Uploads every synced workout the Suunto cloud does not have yet, without asking.</source>
-        <translation>Lähettää kysymättä jokaisen synkronoidun harjoituksen, jota Suunnon pilvessä ei vielä ole.</translation>
-    </message>
-    <message>
-        <source>Watch WiFi</source>
-        <translation>Kellon wifi</translation>
-    </message>
-    <message>
-        <source>The watch downloads offline maps and GPS predictions over WiFi by itself. The network is stored here and handed to the watch; the passphrase goes into the same vault as the account&apos;s and is never shown again.</source>
-        <translation>Kello lataa offline-kartat ja GPS-ennusteet itse wifin yli. Verkko tallennetaan tähän ja välitetään kellolle; salasana menee samaan holviin kuin tilin omat eikä sitä näytetä enää uudelleen.</translation>
-    </message>
-    <message>
-        <source>Stored: %1, with a passphrase</source>
-        <translation>Tallennettu: %1, salasanalla</translation>
-    </message>
-    <message>
-        <source>Stored: %1, open network</source>
-        <translation>Tallennettu: %1, avoin verkko</translation>
-    </message>
-    <message>
-        <source>Network name (SSID)</source>
-        <translation>Verkon nimi (SSID)</translation>
-    </message>
-    <message>
-        <source>Passphrase</source>
-        <translation>Salasana</translation>
-    </message>
-    <message>
-        <source>Stored - type to replace</source>
-        <translation>Tallennettu - kirjoita korvataksesi</translation>
-    </message>
-    <message>
-        <source>Leave empty for an open network</source>
-        <translation>Jätä tyhjäksi avoimelle verkolle</translation>
-    </message>
-    <message>
-        <source>Save the network</source>
-        <translation>Tallenna verkko</translation>
-    </message>
-    <message>
-        <source>Talking to the watch…</source>
-        <translation>Keskustellaan kellon kanssa…</translation>
-    </message>
-    <message>
-        <source>Send to the watch</source>
-        <translation>Lähetä kelloon</translation>
-    </message>
-    <message>
-        <source>Read the watch&apos;s WiFi state</source>
-        <translation>Lue kellon wifin tila</translation>
-    </message>
-    <message>
-        <source>Forget the network</source>
-        <translation>Unohda verkko</translation>
-    </message>
-    <message>
-        <source>Give the watch its cloud credentials</source>
-        <translation>Anna kellolle pilvitunnukset</translation>
-    </message>
-    <message>
-        <source>Offline maps for the watch</source>
-        <translation>Kellon offline-kartat</translation>
-    </message>
-    <message>
-        <source>Read the watch&apos;s event log</source>
-        <translation>Lue kellon tapahtumaloki</translation>
-    </message>
-    <message>
-        <source>Read the watch&apos;s weather state</source>
-        <translation>Lue kellon säätila</translation>
-    </message>
-    <message>
-        <source>Let the watch fetch its weather</source>
-        <translation>Anna kellon hakea sää</translation>
-    </message>
-    <message>
         <source>Show today&apos;s steps too</source>
         <translation>Näytä myös tämän päivän askeleet</translation>
     </message>
@@ -1992,28 +2037,28 @@ löytyy - %2 tavua
         <translation>Kaikki, molempiin suuntiin</translation>
     </message>
     <message>
-        <source>Notifications</source>
-        <translation>Ilmoitukset</translation>
+        <source>Suunto: %1</source>
+        <translation>Suunto: %1</translation>
     </message>
     <message>
-        <source>The notification service is installed. The phone&apos;s own notifications are forwarded to the watch.</source>
-        <translation>Ilmoituspalvelu on asennettu. Puhelimen omat ilmoitukset välitetään kelloon.</translation>
+        <source>Suunto: not signed in</source>
+        <translation>Suunto: ei kirjautunut</translation>
     </message>
     <message>
-        <source>Forwarding the phone&apos;s notifications to the watch needs a small second package. It cannot be part of this app: seeing another app&apos;s notification needs a connection the sandbox will not relay. This app carries it and the system installs it - you will be asked to confirm.</source>
-        <translation>Puhelimen ilmoitusten välittäminen kelloon vaatii pienen toisen paketin. Se ei voi olla osa tätä sovellusta: toisen sovelluksen ilmoituksen näkeminen vaatii yhteyden, jota hiekkalaatikko ei välitä. Tämä sovellus kuljettaa paketin mukanaan ja järjestelmä asentaa sen - sinulta kysytään vahvistus.</translation>
+        <source>Endurain: %1</source>
+        <translation>Endurain: %1</translation>
     </message>
     <message>
-        <source>Reinstall the service</source>
-        <translation>Asenna palvelu uudelleen</translation>
+        <source>Endurain: not signed in</source>
+        <translation>Endurain: ei kirjautunut</translation>
     </message>
     <message>
-        <source>Install the service</source>
-        <translation>Asenna palvelu</translation>
+        <source>Accounts</source>
+        <translation>Tilit</translation>
     </message>
     <message>
-        <source>If the install is refused, allow untrusted software in Settings | Untrusted software, then try again.</source>
-        <translation>Jos asennus torjutaan, salli epäluotettavat ohjelmat kohdasta Asetukset | Epäluotettavat ohjelmat ja yritä uudelleen.</translation>
+        <source>Watch settings</source>
+        <translation>Kellon asetukset</translation>
     </message>
 </context>
 <context>
@@ -2211,6 +2256,285 @@ löytyy - %2 tavua
     <message>
         <source>Remove from the watch&apos;s list</source>
         <translation>Poista kellon listalta</translation>
+    </message>
+</context>
+<context>
+    <name>WatchSettingsPage</name>
+    <message>
+        <source>Refresh the list of watches</source>
+        <translation>Päivitä kellojen luettelo</translation>
+    </message>
+    <message>
+        <source>Watch settings</source>
+        <translation>Kellon asetukset</translation>
+    </message>
+    <message>
+        <source>Watch</source>
+        <translation>Kello</translation>
+    </message>
+    <message>
+        <source>No watch paired</source>
+        <translation>Ei paritettua kelloa</translation>
+    </message>
+    <message>
+        <source>connected</source>
+        <translation>yhdistetty</translation>
+    </message>
+    <message>
+        <source>not connected</source>
+        <translation>ei yhteyttä</translation>
+    </message>
+    <message>
+        <source>The watch keeps hanging up the moment it connects. That is what a watch does when it has forgotten this phone - for instance after a reset, an update, or pairing it with another phone. Remove it in Settings &gt; Bluetooth and pair it again.</source>
+        <translation>Kello katkaisee yhteyden heti sen avauduttua. Näin käy, kun kello on unohtanut tämän puhelimen, esimerkiksi nollauksen tai päivityksen jälkeen tai kun se on pariutettu toiseen puhelimeen. Poista kello kohdasta Asetukset &gt; Bluetooth ja pariuta se uudelleen.</translation>
+    </message>
+    <message>
+        <source>Switch watch</source>
+        <translation>Vaihda kelloa</translation>
+    </message>
+    <message>
+        <source>%1 (in use)</source>
+        <translation>%1 (käytössä)</translation>
+    </message>
+    <message>
+        <source>Change watch</source>
+        <translation>Vaihda kello</translation>
+    </message>
+    <message>
+        <source>Pair a watch</source>
+        <translation>Parita kello</translation>
+    </message>
+    <message>
+        <source>Paired · Connected</source>
+        <translation>Paritettu · Yhdistetty</translation>
+    </message>
+    <message>
+        <source>Paired</source>
+        <translation>Paritettu</translation>
+    </message>
+    <message>
+        <source>Not paired - pair it in Settings &gt; Bluetooth first</source>
+        <translation>Ei paritettu – parita ensin Asetukset &gt; Bluetooth</translation>
+    </message>
+    <message>
+        <source>No Suunto watch found yet. Make sure the watch is on and nearby, and paired in Settings &gt; Bluetooth.</source>
+        <translation>Suunto-kelloa ei ole vielä löytynyt. Varmista, että kello on päällä ja lähellä ja pariutettu kohdassa Asetukset &gt; Bluetooth.</translation>
+    </message>
+    <message>
+        <source>Forget this watch</source>
+        <translation>Unohda tämä kello</translation>
+    </message>
+    <message>
+        <source>Forgetting %1</source>
+        <translation>Unohdetaan %1</translation>
+    </message>
+    <message>
+        <source>Behaviour</source>
+        <translation>Toiminta</translation>
+    </message>
+    <message>
+        <source>Accept notifications on the watch</source>
+        <translation>Ota ilmoitukset vastaan kellossa</translation>
+    </message>
+    <message>
+        <source>The setting on the watch itself. Needed before the notification daemon can send anything.</source>
+        <translation>Kellon oma asetus. Pitää olla päällä ennen kuin ilmoitusdaemon voi lähettää mitään.</translation>
+    </message>
+    <message>
+        <source>The watch has not said: %1</source>
+        <translation>Kello ei ole kertonut: %1</translation>
+    </message>
+    <message>
+        <source>not asked yet</source>
+        <translation>ei kysytty vielä</translation>
+    </message>
+    <message>
+        <source>Updating GPS data…</source>
+        <translation>Päivitetään GPS-dataa…</translation>
+    </message>
+    <message>
+        <source>Update GPS data</source>
+        <translation>Päivitä GPS-data</translation>
+    </message>
+    <message>
+        <source>Downloads the satellite predictions the watch uses to get a fix quickly, and writes them to it. Needs no Suunto account.</source>
+        <translation>Lataa satelliittiennusteet joilla kello saa paikannuksen nopeasti, ja kirjoittaa ne kelloon. Ei vaadi Suunto-tiliä.</translation>
+    </message>
+    <message>
+        <source>Sync workouts when the watch connects</source>
+        <translation>Synkronoi harjoitukset kun kello yhdistyy</translation>
+    </message>
+    <message>
+        <source>Off by default: a sync is minutes of radio time, and the watch coming into range isn&apos;t always a reason to start one. Health data is not included - the health page has its own action for that.</source>
+        <translation>Pois päältä oletuksena: synkronointi on minuutteja radioaikaa, eikä kellon tuleminen kantamaan ole aina syy aloittaa sitä. Terveysdata ei kuulu tähän - sille on oma toiminto terveys-sivulla.</translation>
+    </message>
+    <message>
+        <source>Notifications</source>
+        <translation>Ilmoitukset</translation>
+    </message>
+    <message>
+        <source>The notification service is installed. The phone&apos;s own notifications are forwarded to the watch.</source>
+        <translation>Ilmoituspalvelu on asennettu. Puhelimen omat ilmoitukset välitetään kelloon.</translation>
+    </message>
+    <message>
+        <source>Forwarding the phone&apos;s notifications to the watch needs a small second package. It cannot be part of this app: seeing another app&apos;s notification needs a connection the sandbox will not relay. This app carries it and the system installs it - you will be asked to confirm.</source>
+        <translation>Puhelimen ilmoitusten välittäminen kelloon vaatii pienen toisen paketin. Se ei voi olla osa tätä sovellusta: toisen sovelluksen ilmoituksen näkeminen vaatii yhteyden, jota hiekkalaatikko ei välitä. Tämä sovellus kuljettaa paketin mukanaan ja järjestelmä asentaa sen - sinulta kysytään vahvistus.</translation>
+    </message>
+    <message>
+        <source>Reinstall the service</source>
+        <translation>Asenna palvelu uudelleen</translation>
+    </message>
+    <message>
+        <source>Install the service</source>
+        <translation>Asenna palvelu</translation>
+    </message>
+    <message>
+        <source>If the install is refused, allow untrusted software in Settings | Untrusted software, then try again.</source>
+        <translation>Jos asennus torjutaan, salli epäluotettavat ohjelmat kohdasta Asetukset | Epäluotettavat ohjelmat ja yritä uudelleen.</translation>
+    </message>
+    <message>
+        <source>Send a test notification</source>
+        <translation>Lähetä testi-ilmoitus</translation>
+    </message>
+    <message>
+        <source>Notification title</source>
+        <translation>Ilmoituksen otsikko</translation>
+    </message>
+    <message>
+        <source>Testi</source>
+        <translation>Testi</translation>
+    </message>
+    <message>
+        <source>Notification message</source>
+        <translation>Ilmoituksen teksti</translation>
+    </message>
+    <message>
+        <source>Alarivin teksti</source>
+        <translation>Alarivin teksti</translation>
+    </message>
+    <message>
+        <source>Category</source>
+        <translation>Kategoria</translation>
+    </message>
+    <message>
+        <source>Other</source>
+        <translation>Muu</translation>
+    </message>
+    <message>
+        <source>Incoming call</source>
+        <translation>Saapuva puhelu</translation>
+    </message>
+    <message>
+        <source>Missed call</source>
+        <translation>Vastaamaton puhelu</translation>
+    </message>
+    <message>
+        <source>Social</source>
+        <translation>Sosiaalinen</translation>
+    </message>
+    <message>
+        <source>Schedule</source>
+        <translation>Kalenteri</translation>
+    </message>
+    <message>
+        <source>Email or message</source>
+        <translation>Sähköposti tai viesti</translation>
+    </message>
+    <message>
+        <source>Send to watch</source>
+        <translation>Lähetä kelloon</translation>
+    </message>
+    <message>
+        <source>Take it back</source>
+        <translation>Poista kellosta</translation>
+    </message>
+    <message>
+        <source>Watch WiFi</source>
+        <translation>Kellon wifi</translation>
+    </message>
+    <message>
+        <source>The watch downloads offline maps and GPS predictions over WiFi by itself. The network is stored here and handed to the watch; the passphrase goes into the same vault as the account&apos;s and is never shown again.</source>
+        <translation>Kello lataa offline-kartat ja GPS-ennusteet itse wifin yli. Verkko tallennetaan tähän ja välitetään kellolle; salasana menee samaan holviin kuin tilin omat eikä sitä näytetä enää uudelleen.</translation>
+    </message>
+    <message>
+        <source>Stored: %1, with a passphrase</source>
+        <translation>Tallennettu: %1, salasanalla</translation>
+    </message>
+    <message>
+        <source>Stored: %1, open network</source>
+        <translation>Tallennettu: %1, avoin verkko</translation>
+    </message>
+    <message>
+        <source>Network name (SSID)</source>
+        <translation>Verkon nimi (SSID)</translation>
+    </message>
+    <message>
+        <source>Passphrase</source>
+        <translation>Salasana</translation>
+    </message>
+    <message>
+        <source>Stored - type to replace</source>
+        <translation>Tallennettu - kirjoita korvataksesi</translation>
+    </message>
+    <message>
+        <source>Leave empty for an open network</source>
+        <translation>Jätä tyhjäksi avoimelle verkolle</translation>
+    </message>
+    <message>
+        <source>Save the network</source>
+        <translation>Tallenna verkko</translation>
+    </message>
+    <message>
+        <source>Talking to the watch…</source>
+        <translation>Keskustellaan kellon kanssa…</translation>
+    </message>
+    <message>
+        <source>Send to the watch</source>
+        <translation>Lähetä kelloon</translation>
+    </message>
+    <message>
+        <source>Give the watch its cloud credentials</source>
+        <translation>Anna kellolle pilvitunnukset</translation>
+    </message>
+    <message>
+        <source>Offline maps for the watch</source>
+        <translation>Kellon offline-kartat</translation>
+    </message>
+    <message>
+        <source>Let the watch fetch its weather</source>
+        <translation>Anna kellon hakea sää</translation>
+    </message>
+    <message>
+        <source>Read the watch&apos;s weather state</source>
+        <translation>Lue kellon säätila</translation>
+    </message>
+    <message>
+        <source>Read the watch&apos;s event log</source>
+        <translation>Lue kellon tapahtumaloki</translation>
+    </message>
+    <message>
+        <source>Read the watch&apos;s WiFi state</source>
+        <translation>Lue kellon wifin tila</translation>
+    </message>
+    <message>
+        <source>Forget the network</source>
+        <translation>Unohda verkko</translation>
+    </message>
+    <message>
+        <source>Update GPS data daily</source>
+        <translation>Päivitä GPS-data päivittäin</translation>
+    </message>
+    <message>
+        <source>The first watch sync of each day also refreshes the watch&apos;s satellite predictions, so you never have to do it by hand. Needs no Suunto account.</source>
+        <translation>Päivän ensimmäinen kellosynkronointi päivittää samalla kellon satelliittiennusteet, joten sitä ei tarvitse tehdä käsin. Ei vaadi Suunto-tiliä.</translation>
+    </message>
+    <message>
+        <source>Update the weather daily</source>
+        <translation>Päivitä sää päivittäin</translation>
+    </message>
+    <message>
+        <source>The first watch sync of each day also asks the watch to fetch a new forecast. The watch does it over its own WiFi, which has to be set up below, and this needs a Suunto account.</source>
+        <translation>Päivän ensimmäinen kellosynkronointi pyytää samalla kelloa hakemaan uuden sääennusteen. Kello hakee sen oman WiFinsä kautta, joka pitää määrittää alempana, ja tämä vaatii Suunto-tilin.</translation>
     </message>
 </context>
 <context>

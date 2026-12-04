@@ -6,10 +6,12 @@
 #include "notificationrouter.h"
 #include "watchlink.h"
 #include "../ble/bluezadapter.h"
+#include "../ble/linkhealth.h"
 #include "../ble/mdswhiteboardclient.h"
 #include "../ble/pairedwatch.h"
 #include "../ble/pairedwatchstore.h"
 
+#include <QElapsedTimer>
 #include <QHash>
 #include <QList>
 #include <QObject>
@@ -138,6 +140,8 @@ private:
     QTimer *m_heartbeat;
     // Connect attempts in a row that BlueZ refused, for the log's sake.
     int m_connectFailures = 0;
+    LinkHealth m_linkHealth;
+    QElapsedTimer m_linkClock;
     // Gives up the Whiteboard session and the lock, and deliberately leaves
     // the Bluetooth connection up: BlueZ refcounts it, the application can
     // open its own, and keeping it means the next notification pays for a

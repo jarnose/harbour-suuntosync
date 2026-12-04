@@ -67,6 +67,7 @@ Page {
     property bool syncBusy: AppController.workoutSyncInProgress
                             || AppController.healthSyncInProgress
                             || AppController.uploadInProgress
+                            || Endurain.uploading
 
     function syncBusyText() {
         if (AppController.workoutSyncInProgress) {
@@ -76,6 +77,8 @@ Page {
         }
         if (AppController.healthSyncInProgress)
             return qsTr("Syncing health data…")
+        if (Endurain.uploading && !AppController.uploadInProgress)
+            return qsTr("Sending to Endurain…")
         return qsTr("Uploading to the cloud…")
     }
 
@@ -265,6 +268,22 @@ Page {
                 text: AppController.watchConnected
                       ? qsTr("%1 · Connected").arg(AppController.pairedWatchName)
                       : qsTr("%1 · Not connected").arg(AppController.pairedWatchName)
+            }
+
+            // The watch has dropped the link the instant it opened, three
+            // times over: the signature of a watch that has forgotten the
+            // pairing the phone still remembers. Only the person can mend
+            // it - removing the watch in Settings and pairing it again -
+            // so the page says so instead of retrying in silence. "May",
+            // because all the app sees is the pattern, not the reason.
+            Label {
+                visible: AppController.watchPaired && AppController.pairingLikelyLost
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * x
+                wrapMode: Text.WordWrap
+                color: Theme.errorColor
+                font.pixelSize: Theme.fontSizeExtraSmall
+                text: qsTr("The watch may have forgotten this phone. Remove it in Settings > Bluetooth and pair it again.")
             }
 
             Label {

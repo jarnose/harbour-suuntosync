@@ -34,6 +34,15 @@ public:
     // substitute for a window.
     QVector<HealthEntry> loadSince(const QString &kind, qint64 sinceMs, QString *error) const;
 
+    // Oldest first, for the half-open window [fromMs, toMs): lets a caller
+    // walk years of ten-minute activity in pieces instead of holding all of
+    // it at once.
+    QVector<HealthEntry> loadBetween(const QString &kind, qint64 fromMs, qint64 toMs,
+                                     QString *error) const;
+
+    // The oldest stored timestamp for a kind, or 0 if there is none.
+    qint64 oldestTimestamp(const QString &kind) const;
+
     // Entries this device decoded from the watch and has not yet pushed to
     // the cloud. Rows that came *from* the cloud are never pending - they
     // are already there - so the flag is set at insert time by the caller

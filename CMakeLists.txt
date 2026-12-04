@@ -137,6 +137,10 @@ add_executable(harbour-suuntosync
     src/fit/fitencoder.cpp
     src/fit/watchactivity.cpp
     src/cloud/suuntocloudclient.cpp
+    src/cloud/endurainclient.cpp
+    src/cloud/endurainaccount.cpp
+    src/cloud/endurainhealth.cpp
+    src/health/healthmath.cpp
     src/store/workoutstore.cpp
     src/store/workoutsummary.cpp
     src/map/vectortile.cpp
@@ -297,7 +301,8 @@ add_custom_target(distfiles
         qml/cover/CoverPage.qml
         qml/pages/MainPage.qml
         qml/pages/ActivityTypes.js
-        qml/pages/PairingPage.qml
+        qml/pages/WatchSettingsPage.qml
+        qml/pages/AccountsPage.qml
         qml/pages/LoginPage.qml
         qml/pages/WorkoutDetailPage.qml
         qml/pages/HealthPage.qml

@@ -5,7 +5,7 @@
 #include <QAbstractListModel>
 #include <QVector>
 
-// Presentation model for PairingPage - holds whatever devices AppController
+// Presentation model for WatchSettingsPage - holds whatever devices AppController
 // forwards to it (already filtered down to ones that look like a Suunto
 // watch; this model itself is generic and doesn't know about that filter).
 class DeviceListModel : public QAbstractListModel

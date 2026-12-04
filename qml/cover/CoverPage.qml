@@ -290,8 +290,10 @@ CoverBackground {
         enabled: !AppController.workoutSyncInProgress
                  && !AppController.healthSyncInProgress
                  && !AppController.uploadInProgress
+                 && !Endurain.uploading
                  && (AppController.coverAction === "all"
-                     ? (AppController.watchPaired || AppController.cloudSignedIn)
+                     ? (AppController.watchPaired || AppController.cloudSignedIn
+                        || Endurain.signedIn)
                      : (AppController.coverAction === "uploadWorkouts"
                         || AppController.coverAction === "uploadHealth"
                         ? AppController.cloudSignedIn

@@ -43,6 +43,8 @@ jobs:
           run mercator          ../src/map/mercator.cpp
           run capabilities      ../src/ble/capabilities.cpp
           run pluginregistry    ../src/ble/pluginregistry.cpp
+          run linkhealth
+          run healthmath        ../src/health/healthmath.cpp ../src/cloud/iso8601.cpp
           run workoutsummary    ../src/store/workoutsummary.cpp
           # Carries one real reply's bytes inline, so its exact check runs
           # here; the comparison against the cloud's figures needs the

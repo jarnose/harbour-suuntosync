@@ -5,6 +5,7 @@
 #include <QDBusReply>
 #include <QDateTime>
 #include <QDebug>
+#include <QElapsedTimer>
 #include <QDir>
 #include <QFileInfo>
 #include <QTimer>
@@ -512,6 +513,30 @@ void NotifierDaemon::onWatchPropertiesChanged(const QString &interface,
     }
     if (!parts.isEmpty())
         qInfo().noquote() << QStringLiteral("link: %1").arg(parts.join(QStringLiteral(", ")));
+
+    // The daemon sees every connection the watch makes, the app only those
+    // while it is open, so it is the one that sees this first - and a log
+    // line is all it can do about it: the repair is the person's. Once, when
+    // the count crosses the line, and again only after a good link.
+    const bool wasLost = m_linkHealth.pairingLikelyLost();
+    if (!m_linkClock.isValid())
+        m_linkClock.start();
+    if (changed.contains(QStringLiteral("Connected")))
+        m_linkHealth.connectedChanged(changed.value(QStringLiteral("Connected")).toBool(),
+                                      m_linkClock.elapsed());
+    if (changed.contains(QStringLiteral("ServicesResolved")))
+        m_linkHealth.servicesResolvedChanged(
+                changed.value(QStringLiteral("ServicesResolved")).toBool());
+    if (!wasLost && m_linkHealth.pairingLikelyLost()) {
+        qWarning().noquote()
+                << QStringLiteral("the watch has dropped %1 connections in a row within %2 s "
+                                  "and never resolved its services: it has probably forgotten "
+                                  "the pairing (btmon shows this as PIN or Key Missing). "
+                                  "Remove it in Settings > Bluetooth and pair it again. "
+                                  "Link now: %3")
+                           .arg(m_linkHealth.flaps()).arg(LinkHealth::kFlapMs / 1000)
+                           .arg(linkSnapshot());
+    }
 }
 
 QString NotifierDaemon::linkSnapshot()

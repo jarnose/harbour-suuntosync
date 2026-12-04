@@ -180,7 +180,123 @@ bool WorkoutStore::open(QString *error)
         return false;
     }
 
+    // What has been handed to the Endurain server, by workout key. Its own
+    // table rather than a column on workout_sml because that column family is
+    // the Suunto cloud's - "uploaded" there means one thing - and a second
+    // destination is the first of several that were said to be coming.
+    // state is 'sent' (the server has it) or 'baseline' (it was already on
+    // the phone when the account was first switched on, and is not to be
+    // sent unless the person asks).
+    QSqlQuery endurain(db);
+    if (!endurain.exec(QStringLiteral(
+            "CREATE TABLE IF NOT EXISTS endurain_uploads ("
+            "  key TEXT PRIMARY KEY,"
+            "  state TEXT NOT NULL,"
+            "  server_id TEXT,"
+            "  at INTEGER NOT NULL"
+            ")"))) {
+        if (error)
+            *error = endurain.lastError().text();
+        return false;
+    }
+
     return true;
+}
+
+namespace {
+// A workout the phone holds the raw recording of, which is what a file can
+// be written from: watch workouts ('ble') and imported FIT files ('fit').
+// Cloud workouts keep only a summary.
+const char kEndurainEligible[] =
+        " FROM workout_sml s JOIN workouts w ON w.key = s.key"
+        " WHERE s.data IS NOT NULL AND w.source IN ('ble', 'fit')";
+}
+
+QVector<QString> WorkoutStore::keysPendingEndurain() const
+{
+    QVector<QString> keys;
+    QSqlQuery q(QSqlDatabase::database(m_connectionName));
+    // Oldest first, so the server lists them in the order they happened.
+    if (!q.exec(QStringLiteral("SELECT s.key") + QLatin1String(kEndurainEligible)
+                + QStringLiteral(" AND s.key NOT IN (SELECT key FROM endurain_uploads)"
+                                 " ORDER BY w.start_time ASC"))) {
+        return keys;
+    }
+    while (q.next())
+        keys.append(q.value(0).toString());
+    return keys;
+}
+
+bool WorkoutStore::markEndurain(const QString &key, const QString &state,
+                                const QString &serverId, qint64 atMs, QString *error)
+{
+    QSqlQuery q(QSqlDatabase::database(m_connectionName));
+    q.prepare(QStringLiteral("INSERT OR REPLACE INTO endurain_uploads (key, state, server_id, at)"
+                              " VALUES (?, ?, ?, ?)"));
+    q.addBindValue(key);
+    q.addBindValue(state);
+    q.addBindValue(serverId.isEmpty() ? QVariant() : QVariant(serverId));
+    q.addBindValue(atMs);
+    if (!q.exec()) {
+        if (error)
+            *error = q.lastError().text();
+        return false;
+    }
+    return true;
+}
+
+QString WorkoutStore::sourceOf(const QString &key) const
+{
+    QSqlQuery q(QSqlDatabase::database(m_connectionName));
+    q.prepare(QStringLiteral("SELECT source FROM workouts WHERE key = ?"));
+    q.addBindValue(key);
+    return (q.exec() && q.next()) ? q.value(0).toString() : QString();
+}
+
+QString WorkoutStore::endurainState(const QString &key) const
+{
+    QSqlQuery q(QSqlDatabase::database(m_connectionName));
+    q.prepare(QStringLiteral("SELECT state FROM endurain_uploads WHERE key = ?"));
+    q.addBindValue(key);
+    return (q.exec() && q.next()) ? q.value(0).toString() : QString();
+}
+
+int WorkoutStore::baselineEndurain(qint64 atMs)
+{
+    QSqlQuery q(QSqlDatabase::database(m_connectionName));
+    if (!q.exec(QStringLiteral("INSERT OR IGNORE INTO endurain_uploads (key, state, at)"
+                                " SELECT s.key, 'baseline', ") + QString::number(atMs)
+                + QLatin1String(kEndurainEligible))) {
+        return 0;
+    }
+    return q.numRowsAffected();
+}
+
+int WorkoutStore::endurainBaselineCount() const
+{
+    QSqlQuery q(QSqlDatabase::database(m_connectionName));
+    // Counted against what still exists: a workout that was deleted since
+    // is not one that could be sent.
+    if (!q.exec(QStringLiteral("SELECT COUNT(*) FROM endurain_uploads e JOIN workout_sml s"
+                                " ON s.key = e.key WHERE e.state = 'baseline'"
+                                " AND s.data IS NOT NULL")) || !q.next()) {
+        return 0;
+    }
+    return q.value(0).toInt();
+}
+
+int WorkoutStore::releaseEndurainBaseline()
+{
+    QSqlQuery q(QSqlDatabase::database(m_connectionName));
+    if (!q.exec(QStringLiteral("DELETE FROM endurain_uploads WHERE state = 'baseline'")))
+        return 0;
+    return q.numRowsAffected();
+}
+
+bool WorkoutStore::clearEndurain()
+{
+    QSqlQuery q(QSqlDatabase::database(m_connectionName));
+    return q.exec(QStringLiteral("DELETE FROM endurain_uploads"));
 }
 
 bool WorkoutStore::saveCloudCache(const QString &kind, const QByteArray &json, qint64 fetchedAtMs,
@@ -527,7 +643,7 @@ bool WorkoutStore::remove(const QString &key, QString *error)
     QSqlDatabase db = QSqlDatabase::database(m_connectionName);
     static const char *const tables[] = {
         "workout_routes", "workout_laps", "workout_series",
-        "workout_sml", "workout_details", "workouts",
+        "workout_sml", "workout_details", "endurain_uploads", "workouts",
     };
     // The row in `workouts` goes last: if one of the others fails, the
     // workout is still listed and the failure is visible rather than

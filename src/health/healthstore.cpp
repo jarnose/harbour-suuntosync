@@ -158,6 +158,42 @@ QVector<HealthEntry> HealthStore::loadSince(const QString &kind, qint64 sinceMs,
     return out;
 }
 
+QVector<HealthEntry> HealthStore::loadBetween(const QString &kind, qint64 fromMs, qint64 toMs,
+                                              QString *error) const
+{
+    QVector<HealthEntry> out;
+    QSqlQuery q(QSqlDatabase::database(m_connectionName));
+    q.prepare(QStringLiteral("SELECT timestamp, data FROM health_entries "
+                              "WHERE kind = ? AND timestamp >= ? AND timestamp < ? "
+                              "ORDER BY timestamp"));
+    q.addBindValue(kind);
+    q.addBindValue(fromMs);
+    q.addBindValue(toMs);
+    if (!q.exec()) {
+        if (error)
+            *error = q.lastError().text();
+        return out;
+    }
+    while (q.next()) {
+        HealthEntry entry;
+        entry.kind = kind;
+        entry.timestamp = q.value(0).toLongLong();
+        entry.data = q.value(1).toByteArray();
+        out.append(entry);
+    }
+    return out;
+}
+
+qint64 HealthStore::oldestTimestamp(const QString &kind) const
+{
+    QSqlQuery q(QSqlDatabase::database(m_connectionName));
+    q.prepare(QStringLiteral("SELECT MIN(timestamp) FROM health_entries WHERE kind = ?"));
+    q.addBindValue(kind);
+    if (!q.exec() || !q.next())
+        return 0;
+    return q.value(0).toLongLong();
+}
+
 qint64 HealthStore::newestTimestamp(const QString &kind) const
 {
     QSqlDatabase db = QSqlDatabase::database(m_connectionName);

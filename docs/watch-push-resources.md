@@ -102,12 +102,12 @@ side. Over BLE the exchange is:
 
 ```
 GET  /Daily/Sleep/Timeline/Data     -> ack
-0x0d handle fetch, body "mdsSlp.sbem"   (watch writes the file)
+0x0d handle fetch, body "mdsSlp.sbm"   (watch writes the file)
 GET  /Dev/FileSystem/Stream         -> ack
 0x0d reads at increasing offsets, body "mdsSlp.sbm" + offset
      -> payload begins "SBEM0102", contains "suunto-247-sleep-<serial>"
 GET  /Dev/FileSystem/FileDelete     -> cleanup
-0x0e "mdsSlp.sbem"
+0x0e "mdsSlp.sbm"
 ```
 
 So the watch renders its sleep timeline into a temporary file and the app

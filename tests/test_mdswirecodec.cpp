@@ -14,6 +14,7 @@
 #include "../src/ble/mdswirecodec.h"
 
 #include <cstdio>
+#include <stdexcept>
 #include <cstdlib>
 #include <string>
 
@@ -438,12 +439,86 @@ void testStreamSetupWalk()
               other[1] != bodies[1] ? "differs" : "same", "differs");
 }
 
+// The clock write, from the layout reported in jarnose/harbour-suuntosync#1.
+// Hand-made from that description - the capture itself is private - so what
+// this pins is that the codec follows the report and agrees with itself, not
+// that a watch accepts it.
+void testClockStructAndFrame()
+{
+    Mds::WatchClock clock;
+    clock.utcTime = 1766500000;
+    clock.utcOffsetMinutes = 120;
+    clock.dstOffsetMinutes = 180;
+    clock.dstActive = false;
+    clock.dstChangeTimes = { 1761440400, 1774749600, 1792890000 };
+    clock.tzName = "Europe/Helsinki";
+
+    const std::vector<uint8_t> value = Mds::encodeClockStruct(clock);
+    // 32 fixed + 3 times * 4 + "Europe/Helsinki" + NUL + two empty strings' NULs.
+    expectEqU("clock struct size", static_cast<unsigned>(value.size()), 32 + 12 + 16 + 1 + 1);
+    expectEq("clock struct fixed part",
+             toHex(std::vector<uint8_t>(value.begin(), value.begin() + 32)),
+             "a0a64a697800b4000000000003000000200000002c0000003c0000003d000000");
+
+    Mds::WatchClock back;
+    expectEqU("clock struct decodes", Mds::decodeClockStruct(value.data(), value.size(), &back), 1);
+    expectEq("clock tz name", back.tzName, "Europe/Helsinki");
+    expectEqU("clock utc offset", static_cast<unsigned>(back.utcOffsetMinutes), 120);
+    expectEqU("clock dst offset", static_cast<unsigned>(back.dstOffsetMinutes), 180);
+    expectEqU("clock change times", static_cast<unsigned>(back.dstChangeTimes.size()), 3);
+    expectEqU("clock local offset in winter", static_cast<unsigned>(back.localOffsetMinutes()), 120);
+
+    // The PUT: count, type, length (struct + 3), 14 34 00 00, struct.
+    const std::vector<uint8_t> ack = { 0x01, 0x80, 0x00, 0x00, 0x00, 0x00 };
+    const std::vector<uint8_t> frame = Mds::encodeClockPut(0x0210, ack, clock);
+    std::vector<uint8_t> expectedBody = ack;
+    expectedBody.insert(expectedBody.end(), { 0x01, 0x10, 0x35,
+                                              static_cast<uint8_t>(value.size() + 3),
+                                              0x14, 0x34, 0x00, 0x00 });
+    expectedBody.insert(expectedBody.end(), value.begin(), value.end());
+    const std::vector<uint8_t> body(frame.begin() + 7, frame.end() - 5);
+    expectEq("clock PUT body", toHex(body), toHex(expectedBody));
+
+    // A watch's reply: handle, status 200, type, length (struct + 2), 24, two bytes.
+    std::vector<uint8_t> reply = ack;
+    reply.insert(reply.end(), { 0xC8, 0x00, 0x10, 0x35, static_cast<uint8_t>(value.size() + 2),
+                                0x24, 0x00, 0x00 });
+    reply.insert(reply.end(), value.begin(), value.end());
+    Mds::WatchClock read;
+    expectEqU("clock value decodes", Mds::decodeClockValue(reply, &read), 1);
+    expectEq("clock value tz", read.tzName, "Europe/Helsinki");
+
+    // A layout that does not line up is refused, not half-read.
+    std::vector<uint8_t> bent = value;
+    bent[16] = 0x21;
+    expectEqU("clock struct with a wrong list offset is refused",
+              Mds::decodeClockStruct(bent.data(), bent.size(), &read), 0);
+    std::vector<uint8_t> truncated(value.begin(), value.end() - 1);
+    expectEqU("clock struct without its last NUL is refused",
+              Mds::decodeClockStruct(truncated.data(), truncated.size(), &read), 0);
+    reply[reply.size() - value.size() - 4] = 0x00;   // the length byte
+    expectEqU("clock value with a wrong length is refused",
+              Mds::decodeClockValue(reply, &read), 0);
+
+    // Too long for the length byte.
+    Mds::WatchClock longName = clock;
+    longName.tzName = std::string(120, 'x');
+    bool threw = false;
+    try {
+        Mds::encodeClockStruct(longName);
+    } catch (const std::invalid_argument &) {
+        threw = true;
+    }
+    expectEqU("a struct the length byte cannot carry throws", threw, 1);
+}
+
 int main()
 {
     testTimelineFileFetchMatchesTheCapture();
     testFileReadMatchesTheCapture();
     testPutMatchesTheCapture();
     testFlagsWriteMatchesTheCapture();
+    testClockStructAndFrame();
     testEntriesIsTheZeroParameterCase();
     testEncodeLogbookEntries();
     testEncodeSystemMode();

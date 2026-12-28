@@ -827,6 +827,15 @@ public:
     // written to the watch.
     Q_INVOKABLE void diagnoseWatchWeather();
 
+    // Sets the watch's clock, zone and daylight-saving offsets from the
+    // phone's (/Settings/General/TimeZoneInfo, the way the official app does
+    // at every connect). Reads the watch's value first and writes nothing if
+    // it is not laid out as reported; refuses a zone that is in summer time
+    // or has no daylight saving, because only a winter write in a zone that
+    // changes between standard and summer time has been seen. The result
+    // arrives as wifiResult().
+    Q_INVOKABLE void setWatchClockFromPhone();
+
     // Reads the watch's own event log, /Analytics/Data, and reports the
     // lines about weather and WiFi in it. A diagnostic: the watch is the
     // only thing that knows whether its own fetch worked, and its log is

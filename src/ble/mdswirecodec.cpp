@@ -483,4 +483,133 @@ std::vector<Frame> Decoder::feed(const uint8_t *data, size_t length)
     return frames;
 }
 
+// --- /Settings/General/TimeZoneInfo ------------------------------------------
+
+namespace {
+
+constexpr size_t kClockFixed = 32;
+// The length is one byte on the wire and is the struct plus three.
+constexpr size_t kClockMaxStruct = 124;
+
+void putLe16(std::vector<uint8_t> &out, uint32_t v)
+{
+    out.push_back(static_cast<uint8_t>(v & 0xFF));
+    out.push_back(static_cast<uint8_t>((v >> 8) & 0xFF));
+}
+
+void putLe32(std::vector<uint8_t> &out, uint32_t v)
+{
+    for (int i = 0; i < 4; ++i)
+        out.push_back(static_cast<uint8_t>((v >> (8 * i)) & 0xFF));
+}
+
+uint32_t le32At(const uint8_t *d, size_t at)
+{
+    return static_cast<uint32_t>(d[at]) | (static_cast<uint32_t>(d[at + 1]) << 8)
+            | (static_cast<uint32_t>(d[at + 2]) << 16) | (static_cast<uint32_t>(d[at + 3]) << 24);
+}
+
+uint16_t le16At(const uint8_t *d, size_t at)
+{
+    return static_cast<uint16_t>(d[at] | (d[at + 1] << 8));
+}
+
+} // namespace
+
+std::vector<uint8_t> encodeClockStruct(const WatchClock &clock)
+{
+    for (const std::string *text : { &clock.tzName, &clock.tzShort, &clock.locationName }) {
+        if (text->find('\0') != std::string::npos)
+            throw std::invalid_argument("encodeClockStruct: a string with a NUL in it");
+    }
+    const size_t count = clock.dstChangeTimes.size();
+    const size_t nameAt = kClockFixed + 4 * count;
+    const size_t shortAt = nameAt + clock.tzName.size() + 1;
+    const size_t locationAt = shortAt + clock.tzShort.size() + 1;
+    const size_t total = locationAt + clock.locationName.size() + 1;
+    if (total > kClockMaxStruct)
+        throw std::invalid_argument("encodeClockStruct: more than the length byte can carry");
+
+    std::vector<uint8_t> out;
+    out.reserve(total);
+    putLe32(out, clock.utcTime);
+    putLe16(out, static_cast<uint16_t>(clock.utcOffsetMinutes));
+    putLe16(out, static_cast<uint16_t>(clock.dstOffsetMinutes));
+    out.push_back(clock.dstActive ? 1 : 0);
+    out.insert(out.end(), { 0, 0, 0 });
+    putLe16(out, static_cast<uint16_t>(count));
+    out.insert(out.end(), { 0, 0 });
+    putLe32(out, static_cast<uint32_t>(kClockFixed));
+    putLe32(out, static_cast<uint32_t>(nameAt));
+    putLe32(out, static_cast<uint32_t>(shortAt));
+    putLe32(out, static_cast<uint32_t>(locationAt));
+    for (uint32_t t : clock.dstChangeTimes)
+        putLe32(out, t);
+    for (const std::string *text : { &clock.tzName, &clock.tzShort, &clock.locationName }) {
+        out.insert(out.end(), text->begin(), text->end());
+        out.push_back(0);
+    }
+    return out;
+}
+
+bool decodeClockStruct(const uint8_t *data, size_t size, WatchClock *out)
+{
+    if (size < kClockFixed)
+        return false;
+    const size_t count = le16At(data, 12);
+    const size_t nameAt = kClockFixed + 4 * count;
+    if (le32At(data, 16) != kClockFixed || le32At(data, 20) != nameAt || nameAt >= size)
+        return false;
+
+    WatchClock clock;
+    size_t at = nameAt;
+    std::string *fields[3] = { &clock.tzName, &clock.tzShort, &clock.locationName };
+    for (int field = 0; field < 3; ++field) {
+        if (le32At(data, 20 + 4 * static_cast<size_t>(field)) != at)
+            return false;
+        size_t end = at;
+        while (end < size && data[end] != 0)
+            ++end;
+        if (end == size)
+            return false;
+        fields[field]->assign(reinterpret_cast<const char *>(data + at), end - at);
+        at = end + 1;
+    }
+    if (at != size)
+        return false;
+
+    clock.utcTime = le32At(data, 0);
+    clock.utcOffsetMinutes = static_cast<int16_t>(le16At(data, 4));
+    clock.dstOffsetMinutes = static_cast<int16_t>(le16At(data, 6));
+    clock.dstActive = data[8] != 0;
+    for (size_t i = 0; i < count; ++i)
+        clock.dstChangeTimes.push_back(le32At(data, kClockFixed + 4 * i));
+    *out = clock;
+    return true;
+}
+
+std::vector<uint8_t> encodeClockPut(uint16_t requestId, const std::vector<uint8_t> &ackBody,
+                                     const WatchClock &clock)
+{
+    const std::vector<uint8_t> value = encodeClockStruct(clock);
+    std::vector<uint8_t> bytes;
+    bytes.reserve(value.size() + 5);
+    bytes.push_back(static_cast<uint8_t>(value.size() + 3));
+    bytes.insert(bytes.end(), { 0x14, 0x34, 0x00, 0x00 });
+    bytes.insert(bytes.end(), value.begin(), value.end());
+    return encodePut(requestId, ackBody, { { kParamClock, bytes } });
+}
+
+bool decodeClockValue(const std::vector<uint8_t> &fetchBody, WatchClock *out)
+{
+    // handle(6) + status(2), then type(2) len(1) pad(1) pad(2) struct.
+    if (fetchBody.size() < 8 + 6)
+        return false;
+    const uint8_t *v = fetchBody.data() + 8;
+    const size_t size = fetchBody.size() - 8;
+    if (le16At(v, 0) != kParamClock || v[2] != size - 4)
+        return false;
+    return decodeClockStruct(v + 6, size - 6, out);
+}
+
 } // namespace Mds

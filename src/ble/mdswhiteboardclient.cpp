@@ -1628,6 +1628,99 @@ void MdsWhiteboardClient::putSmallEnum(const QString &path, quint8 value,
     });
 }
 
+void MdsWhiteboardClient::setClock(const Mds::WatchClock &wanted, ClockCallback callback)
+{
+    const QString path = QStringLiteral("/Settings/General/TimeZoneInfo");
+    getRaw([path](uint16_t requestId) {
+        return Mds::encodeGetRequest(requestId, path.toStdString());
+    }, [this, path, wanted, callback](bool ok, const Mds::Frame &ack, const QString &error) {
+        if (!ok) {
+            callback(false, tr("GET %1 failed: %2").arg(path, error));
+            return;
+        }
+        if (ack.body.size() <= 6 && (ack.body.empty() || ack.body[0] == 0xF5)) {
+            callback(false, tr("This watch has no %1; nothing was written.").arg(path));
+            return;
+        }
+        if (ack.body.size() < 6) {
+            callback(false, tr("The watch answered %1 with a short reply; nothing was written.")
+                                    .arg(path));
+            return;
+        }
+        const std::vector<uint8_t> ackBody(ack.body.begin(), ack.body.begin() + 6);
+        getRaw([ackBody](uint16_t requestId) {
+            return Mds::encodeParameterisedFetch(requestId, ackBody, {});
+        }, [this, path, ackBody, wanted, callback](bool fetchOk, const Mds::Frame &frame,
+                                                    const QString &fetchError) {
+            if (!fetchOk) {
+                callback(false, tr("Reading %1 failed: %2").arg(path, fetchError));
+                return;
+            }
+            Mds::WatchClock before;
+            if (statusOf(frame) != 200 || !Mds::decodeClockValue(frame.body, &before)) {
+                callback(false, tr("The watch's value for %1 is not laid out the way this app "
+                                   "knows; nothing was written.").arg(path));
+                return;
+            }
+            const qint64 ahead = static_cast<qint64>(before.utcTime)
+                    - static_cast<qint64>(wanted.utcTime);
+            const QString beforeText = tr("Before: %1 s %2 the phone, zone %3, offset %4 min.")
+                    .arg(ahead < 0 ? -ahead : ahead)
+                    .arg(ahead < 0 ? tr("behind") : tr("ahead of"))
+                    .arg(QString::fromStdString(before.tzName))
+                    .arg(before.localOffsetMinutes());
+
+            getRaw([ackBody, wanted](uint16_t requestId) {
+                return Mds::encodeClockPut(requestId, ackBody, wanted);
+            }, [this, path, ackBody, wanted, callback, beforeText](bool putOk,
+                                                                    const Mds::Frame &putFrame,
+                                                                    const QString &putError) {
+                if (!putOk) {
+                    callback(false, tr("PUT %1 failed: %2").arg(path, putError));
+                    return;
+                }
+                if (statusOf(putFrame) != 200) {
+                    callback(false, tr("The watch refused the clock (status %1). %2")
+                                            .arg(statusOf(putFrame)).arg(beforeText));
+                    return;
+                }
+                getRaw([ackBody](uint16_t requestId) {
+                    return Mds::encodeParameterisedFetch(requestId, ackBody, {});
+                }, [this, ackBody, wanted, callback, beforeText](bool againOk,
+                                                                  const Mds::Frame &again,
+                                                                  const QString &) {
+                    // Let the handle go whatever came back; the official app
+                    // does not, but this is a one-off and a leaked handle
+                    // counts against the watch's limit.
+                    getRaw([ackBody](uint16_t requestId) {
+                        return Mds::encodeReleaseHandle(requestId, ackBody);
+                    }, [](bool, const Mds::Frame &, const QString &) {});
+
+                    Mds::WatchClock after;
+                    if (!againOk || !Mds::decodeClockValue(again.body, &after)) {
+                        callback(true, tr("%1 Written; the watch's value could not be read back.")
+                                                .arg(beforeText));
+                        return;
+                    }
+                    const qint64 drift = static_cast<qint64>(after.utcTime)
+                            - static_cast<qint64>(wanted.utcTime);
+                    const bool agrees = after.tzName == wanted.tzName
+                            && after.utcOffsetMinutes == wanted.utcOffsetMinutes
+                            && after.dstOffsetMinutes == wanted.dstOffsetMinutes
+                            && (drift >= -5 && drift <= 5);
+                    callback(true, tr("%1 Now: %2 s from the phone, zone %3, offset %4 min - %5.")
+                                           .arg(beforeText)
+                                           .arg(drift)
+                                           .arg(QString::fromStdString(after.tzName))
+                                           .arg(after.localOffsetMinutes())
+                                           .arg(agrees ? tr("the watch agrees")
+                                                       : tr("the watch reports something else")));
+                });
+            });
+        });
+    });
+}
+
 void MdsWhiteboardClient::markLogbookSynced(const QString &logbookId, MarkSyncedCallback callback)
 {
     const QString path = QStringLiteral("/Logbook/byId/%1/Flags").arg(logbookId);

@@ -572,6 +572,16 @@ Page {
 
             Button {
                 x: Theme.horizontalPageMargin
+                // Writes the phone's time, zone and daylight-saving offsets
+                // to the watch, after reading the watch's own value and
+                // finding it laid out as expected. Winter only for now.
+                text: qsTr("Set the watch's clock from the phone")
+                enabled: !AppController.wifiBusy && AppController.watchPaired
+                onClicked: AppController.setWatchClockFromPhone()
+            }
+
+            Button {
+                x: Theme.horizontalPageMargin
                 // Whose fault a wrong forecast is: asks the weather server
                 // the way the watch does, with the watch's own position,
                 // and sets the answer beside what the watch holds.

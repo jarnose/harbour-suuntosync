@@ -246,6 +246,19 @@ public:
     void putSmallEnum(const QString &path, quint8 value, SimpleCallback callback,
                       quint16 type = Mds::kParamSmallEnum);
 
+    // Sets the watch's clock and time zone (/Settings/General/TimeZoneInfo,
+    // see Mds::WatchClock). Reads the watch's own value first and writes
+    // nothing unless it parses exactly as the layout in mdswirecodec.h says,
+    // writes, and reads the value back. The report says how far off the
+    // watch was and whether the read-back agrees; `ok` is false when
+    // nothing was written or the watch refused.
+    //
+    // The layout comes from a report on a Suunto 9 Baro and has not been
+    // checked on a watch here; the read-first guard is what stands between
+    // an unlike watch and a write.
+    using ClockCallback = std::function<void(bool ok, const QString &report)>;
+    void setClock(const Mds::WatchClock &wanted, ClockCallback callback);
+
     // Marks one workout in the watch's logbook as synced, the way the
     // official app does after it has taken a workout: GET
     // /Logbook/byId/<id>/Flags for a handle, then PUT the value 3 through

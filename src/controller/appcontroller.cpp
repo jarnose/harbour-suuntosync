@@ -5314,6 +5314,69 @@ void AppController::diagnoseWatchWeather()
     });
 }
 
+void AppController::setWatchClockFromPhone()
+{
+    if (m_wifiBusy)
+        return;
+
+    // What the phone says, in the shape the watch's own field names give:
+    // the standard offset, the summer offset, whether summer time is on, and
+    // the last change before now and the next two.
+    const QTimeZone zone = QTimeZone::systemTimeZone();
+    const QDateTime now = QDateTime::currentDateTimeUtc();
+    if (!zone.isValid() || zone.id().isEmpty()) {
+        emit wifiResult(tr("The phone's time zone is not known; nothing was written."));
+        return;
+    }
+    if (!zone.hasTransitions()) {
+        emit wifiResult(tr("%1 has no daylight saving; that case has not been seen on a "
+                           "watch, so nothing was written.")
+                                .arg(QString::fromLatin1(zone.id())));
+        return;
+    }
+    if (zone.isDaylightTime(now)) {
+        emit wifiResult(tr("It is summer time in %1. Only the winter write has been seen on "
+                           "a watch, so nothing was written - try again after the clocks "
+                           "go back.").arg(QString::fromLatin1(zone.id())));
+        return;
+    }
+    const QTimeZone::OffsetData previous = zone.previousTransition(now);
+    const QTimeZone::OffsetData next = zone.nextTransition(now);
+    const QTimeZone::OffsetData after = next.atUtc.isValid()
+            ? zone.nextTransition(next.atUtc) : QTimeZone::OffsetData();
+    const int standard = zone.standardTimeOffset(now);
+    const int summer = next.offsetFromUtc;
+    // Standard -> summer -> standard again, whole minutes, the same standard
+    // offset throughout: the one pattern the report covers.
+    if (!previous.atUtc.isValid() || !next.atUtc.isValid() || !after.atUtc.isValid()
+            || summer <= standard || after.offsetFromUtc != standard
+            || standard % 60 != 0 || summer % 60 != 0) {
+        emit wifiResult(tr("%1 does not change between one standard and one summer time in the "
+                           "way the report covers; nothing was written.")
+                                .arg(QString::fromLatin1(zone.id())));
+        return;
+    }
+
+    Mds::WatchClock wanted;
+    wanted.utcTime = static_cast<uint32_t>((now.toMSecsSinceEpoch() / 1000));
+    wanted.utcOffsetMinutes = static_cast<int16_t>(standard / 60);
+    wanted.dstOffsetMinutes = static_cast<int16_t>(summer / 60);
+    wanted.dstActive = false;
+    wanted.dstChangeTimes = { static_cast<uint32_t>((previous.atUtc.toMSecsSinceEpoch() / 1000)),
+                              static_cast<uint32_t>((next.atUtc.toMSecsSinceEpoch() / 1000)),
+                              static_cast<uint32_t>((after.atUtc.toMSecsSinceEpoch() / 1000)) };
+    wanted.tzName = std::string(zone.id().constData());
+
+    withWatchSession([this, wanted](const WatchSession &session) {
+        m_wifiSession = session;
+        m_wifiBusy = true;
+        emit wifiBusyChanged();
+        m_whiteboardClient->setClock(wanted, [this](bool ok, const QString &report) {
+            finishWifi(ok ? report : tr("Clock not set. %1").arg(report));
+        });
+    });
+}
+
 void AppController::readWatchEventLog()
 {
     if (m_wifiBusy)

@@ -1357,3 +1357,69 @@ and activity, with `-` for a step that never got that far, because "no
 recovery" and "never asked for recovery" are different facts. The watch
 workout sync was given the same treatment the same day and for the same
 reason.
+
+## Reported from another capture of a 9 Baro (2026-12-24, jarnose/harbour-suuntosync#1)
+
+An outside report, from an HCI capture of the official Android app (6.16.7)
+syncing a **Suunto 9 Baro, fw 2.26.8** - 6836 Whiteboard frames, none
+dropped - and from the reporter's own client replaying parts of it on the
+same watch. The capture is private, and nothing here has been seen on a
+watch in this project; each item says what was done with it. It corrects
+two things this document said.
+
+**The ephemeris file is 65536 bytes, not 61440.** 145 chunks of 453 bytes,
+the last one 304; every PUT on `.../Upload/0` answered 100 and the last 200,
+then the PUT on `.../Load` 202. This client takes the size from the blob it
+is given (`putEphemeris()` chunks `blob.size()`), so nothing in the code
+changed; `test_ephemerischunk.cpp` now also chunks 65536 bytes. `.../Date`
+reads `N/A` right after the 202 and holds the day's date again at the next
+connection - which is the same `N/A` this document already recorded for the
+first 9 Baro push, and the same conclusion: not a failure.
+
+**Sleep works on a 9 Baro, and the file is the Race's with fewer fields.**
+The sequence is the Race's (`GET /Daily/Sleep/Timeline/Data`, fetch with
+int64 `1514764800000` and `mdsSlp.sbm` -> 201, read `/Dev/FileSystem/Stream`
+in 451-byte pieces, delete). The 42 kB file starts `SBEM0102`. Per sleep
+segment it holds the three entries a Race night does (start marker, end
+marker, summary - the markers are id 1 = 0 and 1) but the summary carries
+only ids 2-8: start, duration, onset (always 0), quality (255 = none),
+deep sleep, lowest and average heart rate. No light sleep, REM, HRV, SpO2,
+sleep id or stage triples. A night is several segments with gaps.
+
+What changed here: the decoder already produced one `Night` per summary, so
+a 9 Baro file decodes; what it now adds is `Night::partial` for a summary
+with neither light sleep nor REM, and the sleep sync keeps such rows on the
+phone but does not queue them for the Suunto cloud. A hand-made file in
+`test_sleepdecoder.cpp` pins that; there is no 9 Baro capture here. This
+document's earlier "404 on sleep" for a 9 Baro (see *Silence is not
+failure*) is unexplained by this - that was a different firmware, and the
+fetch here sent a `since` of a fortnight ago, where the report's was 2018.
+
+**`/Settings/General/TimeZoneInfo` sets the clock.** About 15 s after every
+handshake the app does GET (verb 1) and a PUT of one parameter, type
+`0x3510`, answered 200. The layout is documented in `mdswirecodec.h`
+(`Mds::WatchClock`): `utcTime` uint32, `utcOffset` and `dstOffset` int16
+minutes, `dstActive`, three DST change times (the last before now and the
+next two), then the IANA zone name. The PUT works without the type-walk
+queries, and the value reads back. Captured in winter only; that
+`dstActive` chooses between the two offsets is a guess from the names, and
+a read-back 1-2.5 s behind the phone is transfer time. "Set the watch's
+clock from the phone" in Watch settings writes it - after reading the
+watch's own value and finding it laid out exactly so, and not in summer
+time or in a zone without daylight saving. **Not yet tried on a watch.**
+The same walk reads `/Settings/General/AutomaticTimeZoneSync` (bool) and
+`/Settings/User/Time/LocalTime/Offset` (int16, minutes) later in a sync.
+
+**Smaller items, not acted on:**
+
+- `/Activity/TrendData`, byte 16 of the 40-byte record, is 0 or 1 here
+  rather than always 1, and looks like "heart rate measured in this block";
+  with 0, byte 17 repeats the value from ten blocks earlier. Worth checking
+  against a Race before `activitydecoder` trusts byte 17 on a 0.
+- `/Activity/Moments/Sync/Data` returned records on this watch: status 100
+  while more follows, up to 48 eight-byte records a reply, after a 12-byte
+  block; the cursor is inclusive.
+- `/Logbook/Entries` listed only the newest workout after one new
+  recording; the older two were gone. That fits the watch dropping
+  workouts on its own.
+- MTU: the phone offers 517, the watch answers 23.

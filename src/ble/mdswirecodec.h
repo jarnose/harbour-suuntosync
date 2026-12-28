@@ -308,6 +308,62 @@ constexpr uint16_t kParamSmallEnum = 0x0003;
 // for any watch; only the *reads* did.
 constexpr uint16_t kParamBool = 0x0001;
 
+// The watch's clock and time zone, /Settings/General/TimeZoneInfo. Reported
+// from an HCI capture of the official app on a Suunto 9 Baro (fw 2.26.8) in
+// jarnose/harbour-suuntosync#1 and not yet seen on a watch here: the layout
+// below is the watch's own, which names the fields in its structure walk.
+//
+//   offset  field           type
+//     0     utcTime         uint32, Unix seconds
+//     4     utcOffset       int16, minutes, standard time
+//     6     dstOffset       int16, minutes (60 more than utcOffset in winter)
+//     8     dstActive       bool, 3 padding bytes
+//    12     change count    uint16, 2 padding bytes
+//    16     offset of the change list (32)       uint32
+//    20,24,28  offsets of tzName, tzShort, locationName  uint32 each
+//    32     dstChangeTimes  uint32 each: the last change before now and the
+//                           next two, UTC
+//    then   tzName (IANA id), tzShort, locationName - NUL-terminated
+//
+// On the wire a PUT carries one parameter, type 0x3510, with `len` = struct
+// size + 3 and then `14 34 00 00` in front of the struct; the watch's own
+// value reads back as type 0x3510, `len` = struct + 2, `24`, two bytes, the
+// struct. That `dstActive` chooses between the two offsets is a guess from
+// the names, and only winter was captured.
+constexpr uint16_t kParamClock = 0x3510;
+
+struct WatchClock
+{
+    uint32_t utcTime = 0;
+    int16_t utcOffsetMinutes = 0;
+    int16_t dstOffsetMinutes = 0;
+    bool dstActive = false;
+    std::vector<uint32_t> dstChangeTimes;
+    std::string tzName;
+    std::string tzShort;
+    std::string locationName;
+
+    // The offset the watch should be counting local time with, by the names.
+    int16_t localOffsetMinutes() const { return dstActive ? dstOffsetMinutes : utcOffsetMinutes; }
+};
+
+// The struct alone. Throws std::invalid_argument for a string with a NUL in
+// it or a struct the one-byte length cannot carry (more than 124 bytes).
+std::vector<uint8_t> encodeClockStruct(const WatchClock &clock);
+
+// The inverse, strict: false unless every offset and string lines up exactly
+// as described above, so a watch that lays the value out differently is
+// recognised rather than half-read.
+bool decodeClockStruct(const uint8_t *data, size_t size, WatchClock *out);
+
+// A PUT frame for the clock, written under the handle `ackBody` names.
+std::vector<uint8_t> encodeClockPut(uint16_t requestId, const std::vector<uint8_t> &ackBody,
+                                     const WatchClock &clock);
+
+// The value out of a handle-fetch reply: handle (6) and status (2) first,
+// then type, length, one byte, two padding bytes and the struct.
+bool decodeClockValue(const std::vector<uint8_t> &fetchBody, WatchClock *out);
+
 // A 16-bit unsigned value, two bytes on the wire, little-endian. Seen once,
 // and on exactly one resource: the official app marking a workout as synced
 // writes /Logbook/byId/<id>/Flags as [ack6][01][05 00][03 00] - one

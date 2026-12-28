@@ -60,6 +60,8 @@
 #include "../fit/watchactivity.h"
 
 #include <cctype>
+#include <memory>
+#include <functional>
 #include <cmath>
 #include <map>
 #include <cstring>
@@ -1101,6 +1103,10 @@ AppController::AppController(QObject *parent)
                 settings.value(QStringLiteral("upload/autoSuunto"), false).toBool();
         m_autoUploadSuuntoHealth = settings.value(QStringLiteral("upload/autoSuuntoHealth"),
                                                   m_autoUploadSuuntoWorkouts).toBool();
+        m_markSyncedOnWatch =
+                settings.value(QStringLiteral("upload/markSyncedOnWatch"), false).toBool();
+        m_pendingWatchMarks = settings.value(QStringLiteral("upload/pendingWatchMarks"))
+                                      .toStringList();
         m_wifiSsid = settings.value(QStringLiteral("wifi/ssid")).toString();
         // Whether the vault holds a passphrase is a note here rather than a
         // read of the vault: the page only asks to decide what to show, and
@@ -2436,7 +2442,7 @@ void AppController::setWatchNotificationsEnabled(bool enabled)
                     ? tr("The watch will accept notifications now")
                     : tr("The watch will ignore notifications now"));
             readWatchNotificationsEnabled();
-        });
+        }, Mds::kParamBool);
     });
 }
 
@@ -3215,6 +3221,9 @@ void AppController::uploadWorkoutAt(const QVector<QString> &keys, int index, int
         // on an ordinary sync once the score exists.
         if (succeeded > 0)
             syncCloudWorkouts();
+        // The watch's own record of these, now that they are safely in the
+        // cloud.
+        flushWatchMarks();
         return;
     }
 
@@ -3247,6 +3256,7 @@ void AppController::uploadWorkoutAt(const QVector<QString> &keys, int index, int
                 next.append(tr("%1: %2").arg(key, error));
             } else {
                 m_workoutStore->markSmlUploaded(key, cloudKey, nullptr);
+                queueWatchMark(key);
                 ++done;
                 emit workoutUploaded(key, true, tr("Uploaded to Suunto"));
             }
@@ -3291,7 +3301,9 @@ void AppController::uploadWorkoutToCloud(const QString &key)
                 return;
             }
             m_workoutStore->markSmlUploaded(key, cloudKey, nullptr);
+            queueWatchMark(key);
             emit workoutUploaded(key, true, tr("Uploaded to Suunto"));
+            flushWatchMarks();
             // So the list's cloud marker changes over without waiting for
             // the next sync. The batch path reloads once at the end; this
             // one uploads a single workout, so it reloads here.
@@ -3973,6 +3985,8 @@ void AppController::startNextCoverStep()
             return;
         }
     }
+    // The chain has run out: nothing else wants the watch now.
+    flushWatchMarks();
 }
 
 void AppController::setCoverMode(const QString &mode)
@@ -3997,6 +4011,113 @@ void AppController::setCoverSteps(bool enabled)
     emit coverModeChanged();
 }
 
+
+void AppController::setMarkSyncedOnWatch(bool enabled)
+{
+    if (enabled == m_markSyncedOnWatch)
+        return;
+    m_markSyncedOnWatch = enabled;
+    QSettings settings(settingsPath(), QSettings::IniFormat);
+    settings.setValue(QStringLiteral("upload/markSyncedOnWatch"), enabled);
+    // Switching it off means no more of it: what was waiting is forgotten,
+    // not kept for a day the switch comes back.
+    if (!enabled && !m_pendingWatchMarks.isEmpty()) {
+        m_pendingWatchMarks.clear();
+        settings.setValue(QStringLiteral("upload/pendingWatchMarks"), m_pendingWatchMarks);
+    }
+    emit watchMarksChanged();
+}
+
+void AppController::queueWatchMark(const QString &workoutKey)
+{
+    // Only a workout that came off the watch has a logbook id to mark.
+    if (!m_markSyncedOnWatch || !workoutKey.startsWith(QStringLiteral("ble_")))
+        return;
+    const QString id = workoutKey.mid(4);
+    if (id.isEmpty() || m_pendingWatchMarks.contains(id))
+        return;
+    m_pendingWatchMarks.append(id);
+    QSettings(settingsPath(), QSettings::IniFormat)
+            .setValue(QStringLiteral("upload/pendingWatchMarks"), m_pendingWatchMarks);
+    emit watchMarksChanged();
+}
+
+void AppController::markUploadedWorkoutsOnWatch()
+{
+    if (m_watchMarkBusy)
+        return;
+    const QHash<QString, QString> uploaded = m_workoutStore->uploadedCloudKeys();
+    const bool wasOn = m_markSyncedOnWatch;
+    // queueWatchMark() answers to the switch; this button is the person
+    // asking outright, so it works with the switch off as well.
+    m_markSyncedOnWatch = true;
+    for (auto it = uploaded.constBegin(); it != uploaded.constEnd(); ++it)
+        queueWatchMark(it.key());
+    m_markSyncedOnWatch = wasOn;
+    flushWatchMarks();
+}
+
+void AppController::flushWatchMarks()
+{
+    // Not while something else is using the watch or about to: the queue
+    // keeps, and the next trigger takes it.
+    if (m_pendingWatchMarks.isEmpty() || m_watchMarkBusy || !m_coverChain.isEmpty()
+            || m_workoutSyncInProgress || m_healthSyncInProgress || m_wifiBusy
+            || m_uploadInProgress) {
+        return;
+    }
+
+    m_watchMarkDone = 0;
+    withWatchSession([this](const WatchSession &session) {
+        if (m_watchMarkBusy)
+            return;
+        m_markSession = session;
+        m_watchMarkBusy = true;
+        emit watchMarksChanged();
+        markNextOnWatch();
+    });
+}
+
+void AppController::markNextOnWatch()
+{
+    if (m_pendingWatchMarks.isEmpty()) {
+        finishWatchMarks(QString());
+        return;
+    }
+    const QString id = m_pendingWatchMarks.first();
+    m_whiteboardClient->markLogbookSynced(id,
+            [this, id](bool ok, bool gone, const QString &error) {
+        if (!ok && !gone) {
+            // The link, not the watch: keep what is left for next time.
+            finishWatchMarks(error);
+            return;
+        }
+        // Marked - or refused because the watch no longer has it, in which
+        // case there is nothing left to mark and trying again would only
+        // ever fail the same way.
+        if (ok)
+            ++m_watchMarkDone;
+        m_pendingWatchMarks.removeAll(id);
+        QSettings(settingsPath(), QSettings::IniFormat)
+                .setValue(QStringLiteral("upload/pendingWatchMarks"), m_pendingWatchMarks);
+        emit watchMarksChanged();
+        markNextOnWatch();
+    });
+}
+
+void AppController::finishWatchMarks(const QString &failure)
+{
+    m_watchMarkBusy = false;
+    m_markSession.reset();
+    emit watchMarksChanged();
+    if (!failure.isEmpty()) {
+        emit errorOccurred(tr("Marked %1 workouts as synced on the watch; the rest wait for "
+                               "the next time: %2").arg(m_watchMarkDone).arg(failure));
+    } else if (m_watchMarkDone > 0) {
+        emit errorOccurred(tr("Marked %1 workouts as synced on the watch.")
+                                   .arg(m_watchMarkDone));
+    }
+}
 
 void AppController::setAutoUploadSuuntoWorkouts(bool enabled)
 {
@@ -4733,6 +4854,230 @@ QString scalarText(bool ok, const std::vector<uint8_t> &body, const QString &err
 
 } // namespace
 
+namespace {
+
+float floatLe(const uint8_t *p)
+{
+    const uint32_t bits = static_cast<uint32_t>(p[0]) | (static_cast<uint32_t>(p[1]) << 8)
+            | (static_cast<uint32_t>(p[2]) << 16) | (static_cast<uint32_t>(p[3]) << 24);
+    float value;
+    std::memcpy(&value, &bits, sizeof value);
+    return value;
+}
+
+quint32 uintLe(const uint8_t *p)
+{
+    return static_cast<quint32>(p[0]) | (static_cast<quint32>(p[1]) << 8)
+            | (static_cast<quint32>(p[2]) << 16) | (static_cast<quint32>(p[3]) << 24);
+}
+
+// What /Weather/Info and /Weather/Current hold, read without a layout.
+// Measured on 2026-10-19: Info has two floats (latitude, longitude) then two
+// day-times and the place as text; Current has a time stamp and kelvin floats.
+// The offsets are not known, so each is *found*: the first pair of floats
+// that are a plausible position, the first 32-bit value that is a plausible
+// time, and every float between 200 and 340 (kelvin for any weather there
+// is). The offsets are printed so a wrong guess shows up as one.
+struct WatchWeatherRead
+{
+    bool haveLocation = false;
+    double latitude = 0;
+    double longitude = 0;
+    QString text;
+};
+
+// A 32-bit value is taken for a time stamp only if it is within a year and a
+// bit of now. A looser test found "2036" in the two padding bytes of a reply
+// header, which change from one read to the next.
+bool plausibleStamp(quint32 stamp)
+{
+    const qint64 now = QDateTime::currentMSecsSinceEpoch() / 1000;
+    return qAbs(static_cast<qint64>(stamp) - now) < 400LL * 86400;
+}
+
+// A time stamp and the kelvin floats of one /Weather/... resource, as one
+// line: what the watch holds for an hour or a day, found the way Current's are.
+QString blobSummary(bool ok, const std::vector<uint8_t> &body, const QString &error)
+{
+    if (!ok)
+        return error;
+    if (body.size() <= 8)
+        return AppController::tr("empty (%1 bytes)").arg(body.size());
+    const uint8_t *payload = body.data() + 8;
+    const int size = static_cast<int>(body.size()) - 8;
+    QStringList parts;
+    for (int i = 0; i + 4 <= size; ++i) {
+        const quint32 stamp = uintLe(payload + i);
+        if (plausibleStamp(stamp)) {
+            parts.append(QDateTime::fromMSecsSinceEpoch(static_cast<qint64>(stamp) * 1000)
+                                 .toString(QStringLiteral("MM-dd HH:mm")));
+            break;
+        }
+    }
+    QStringList temperatures;
+    for (int i = 0; i + 4 <= size;) {
+        const float value = floatLe(payload + i);
+        if (std::isfinite(value) && value >= 200.0f && value <= 340.0f) {
+            temperatures.append(QString::number(value - 273.15f, 'f', 1));
+            i += 4;
+        } else {
+            ++i;
+        }
+    }
+    parts.append(temperatures.isEmpty() ? AppController::tr("no kelvin")
+                                          : temperatures.join(QLatin1Char('/')) + QStringLiteral(" °C"));
+    return parts.join(QStringLiteral("  "));
+}
+
+WatchWeatherRead decodeWatchWeather(bool infoOk, const std::vector<uint8_t> &info,
+                                     bool currentOk, const std::vector<uint8_t> &current)
+{
+    WatchWeatherRead read;
+    QStringList lines;
+
+    if (infoOk && info.size() > 16) {
+        const uint8_t *payload = info.data() + 8;
+        const int size = static_cast<int>(info.size()) - 8;
+        // Latitude and longitude are not next to each other (measured
+        // 2026-12-16: a pair scan found nothing), so each is looked for on its
+        // own: a float with a plausible latitude and, within the next twenty
+        // bytes, one with a plausible longitude.
+        for (int i = 0; i + 4 <= size && !read.haveLocation; ++i) {
+            const float lat = floatLe(payload + i);
+            if (!std::isfinite(lat) || std::fabs(lat) < 1.0f || std::fabs(lat) > 90.0f)
+                continue;
+            for (int j = i + 4; j + 4 <= size && j <= i + 24; ++j) {
+                const float lon = floatLe(payload + j);
+                if (std::isfinite(lon) && std::fabs(lon) >= 1.0f && std::fabs(lon) <= 180.0f) {
+                    read.haveLocation = true;
+                    read.latitude = lat;
+                    read.longitude = lon;
+                    lines.append(AppController::tr("Watch location: %1, %2 (bytes %3 and %4).")
+                                         .arg(lat, 0, 'f', 4).arg(lon, 0, 'f', 4).arg(i).arg(j));
+                    break;
+                }
+            }
+        }
+        if (!read.haveLocation)
+            lines.append(AppController::tr("No latitude/longitude pair found in /Weather/Info."));
+    } else {
+        lines.append(AppController::tr("/Weather/Info could not be read."));
+    }
+
+    if (currentOk && current.size() > 16) {
+        const uint8_t *payload = current.data() + 8;
+        const int size = static_cast<int>(current.size()) - 8;
+        const qint64 now = (QDateTime::currentMSecsSinceEpoch() / 1000);
+
+        for (int i = 0; i + 4 <= size; ++i) {
+            const quint32 stamp = uintLe(payload + i);
+            if (plausibleStamp(stamp)) {
+                const double ageHours = static_cast<double>(now - static_cast<qint64>(stamp)) / 3600.0;
+                lines.append(AppController::tr("Watch reading stamped %1 (%2 h ago, byte %3).")
+                                     .arg(QDateTime::fromMSecsSinceEpoch(static_cast<qint64>(stamp) * 1000)
+                                                  .toString(QStringLiteral("yyyy-MM-dd HH:mm")))
+                                     .arg(ageHours, 0, 'f', 1).arg(i));
+                break;
+            }
+        }
+
+        QStringList temperatures;
+        for (int i = 0; i + 4 <= size;) {
+            const float value = floatLe(payload + i);
+            if (std::isfinite(value) && value >= 200.0f && value <= 340.0f) {
+                temperatures.append(QStringLiteral("%1 °C (byte %2)")
+                                            .arg(value - 273.15f, 0, 'f', 1).arg(i));
+                i += 4;
+            } else {
+                ++i;
+            }
+        }
+        lines.append(temperatures.isEmpty()
+                ? AppController::tr("No kelvin values found in /Weather/Current.")
+                : AppController::tr("Watch temperatures: %1.")
+                          .arg(temperatures.join(QStringLiteral(", "))));
+    } else {
+        lines.append(AppController::tr("/Weather/Current could not be read."));
+    }
+
+    read.text = lines.join(QLatin1Char('\n'));
+    return read;
+}
+
+// The server's answer boiled down: its field names, the place it names, and
+// - because it is a list of hourly entries - the one nearest to now. A
+// number above 200 in a field is shown in celsius too, as the watch's own
+// values are kelvin and the server's may be either.
+QString describeServerWeather(const QByteArray &body)
+{
+    const QJsonDocument document = QJsonDocument::fromJson(body);
+    if (!document.isObject())
+        return AppController::tr("The server's answer is not a JSON object (%1 bytes).")
+                .arg(body.size());
+
+    const QJsonObject root = document.object();
+    QStringList lines;
+    lines.append(AppController::tr("Server fields: %1.").arg(root.keys().join(QLatin1Char(' '))));
+
+    const QJsonValue city = root.value(QStringLiteral("city"));
+    if (!city.isUndefined())
+        lines.append(AppController::tr("Server place: %1.")
+                             .arg(QString::fromUtf8(QJsonDocument(city.isObject()
+                                     ? city.toObject() : QJsonObject{{QStringLiteral("v"), city}})
+                                     .toJson(QJsonDocument::Compact)).left(200)));
+
+    const qint64 now = (QDateTime::currentMSecsSinceEpoch() / 1000);
+    for (auto it = root.begin(); it != root.end(); ++it) {
+        if (!it.value().isArray())
+            continue;
+        const QJsonArray array = it.value().toArray();
+        lines.append(AppController::tr("\"%1\": %2 entries.").arg(it.key()).arg(array.size()));
+
+        // The entry whose DT is nearest to now, if the entries have one.
+        qint64 bestGap = -1;
+        QJsonObject best;
+        qint64 bestTime = 0;
+        for (const QJsonValue &entryValue : array) {
+            const QJsonObject entry = entryValue.toObject();
+            for (auto field = entry.begin(); field != entry.end(); ++field) {
+                if (field.key().compare(QStringLiteral("DT"), Qt::CaseInsensitive) != 0
+                        || !field.value().isDouble())
+                    continue;
+                qint64 stamp = static_cast<qint64>(field.value().toDouble());
+                if (stamp > 100000000000LL)
+                    stamp /= 1000;
+                const qint64 gap = qAbs(stamp - now);
+                if (bestGap < 0 || gap < bestGap) {
+                    bestGap = gap;
+                    best = entry;
+                    bestTime = stamp;
+                }
+            }
+        }
+        if (bestGap >= 0) {
+            lines.append(AppController::tr("Nearest to now (%1, %2 min away): %3")
+                                 .arg(QDateTime::fromMSecsSinceEpoch(bestTime * 1000)
+                                              .toString(QStringLiteral("yyyy-MM-dd HH:mm")))
+                                 .arg(bestGap / 60)
+                                 .arg(QString::fromUtf8(QJsonDocument(best)
+                                         .toJson(QJsonDocument::Compact)).left(500)));
+        } else if (!array.isEmpty()) {
+            lines.append(AppController::tr("First entry: %1")
+                                 .arg(QString::fromUtf8(QJsonDocument(array.first().toObject())
+                                         .toJson(QJsonDocument::Compact)).left(500)));
+        }
+    }
+    return lines.join(QLatin1Char('\n'));
+}
+
+QString hexOf(const std::vector<uint8_t> &bytes)
+{
+    return QString::fromLatin1(QByteArray(reinterpret_cast<const char *>(bytes.data()),
+                                           static_cast<int>(bytes.size())).toHex());
+}
+
+} // namespace
+
 void AppController::readWatchWeatherState()
 {
     if (m_wifiBusy)
@@ -4795,7 +5140,7 @@ void AppController::readWatchWeatherState()
                                             : words.join(QLatin1Char(' '));
                 }
                 m_whiteboardClient->readValue(QStringLiteral("/Weather/Current"),
-                        [this, lastTime, info](bool currentOk,
+                        [this, lastTime, info, infoOk, infoBody](bool currentOk,
                                                  const std::vector<uint8_t> &currentBody,
                                                  const QString &currentError) {
                     const QString current = currentOk && currentBody.size() > 8
@@ -4803,11 +5148,158 @@ void AppController::readWatchWeatherState()
                                     QByteArray(reinterpret_cast<const char *>(currentBody.data()) + 8,
                                                 static_cast<int>(currentBody.size()) - 8).toHex())
                             : currentError;
-                    finishWifi(tr("Last sync: %1. Info: %2. Current: %3.")
-                                        .arg(lastTime, info, current));
+                    // Decoded as well as dumped: the hex was unreadable and
+                    // the interesting part is the temperature.
+                    const WatchWeatherRead decoded =
+                            decodeWatchWeather(infoOk, infoBody, currentOk, currentBody);
+                    finishWifi(tr("Last sync: %1.\n%2\nInfo: %3. Current: %4.")
+                                        .arg(lastTime, decoded.text, info, current));
                 });
             });
         });
+    });
+}
+
+void AppController::diagnoseWatchWeather()
+{
+    if (m_wifiBusy)
+        return;
+    if (!m_cloudAccount.isSignedIn()) {
+        emit errorOccurred(tr("Sign in to the Suunto cloud first - the request needs the "
+                               "watch's key."));
+        return;
+    }
+
+    withWatchSession([this](const WatchSession &session) {
+        m_wifiSession = session;
+        m_wifiBusy = true;
+        emit wifiBusyChanged();
+
+        // What the watch holds, read first and kept: Info and Current, then
+        // the hourly and daily forecast resources one by one. Measured
+        // 2026-12-16: Current was right (-5.2 C, stamped that morning) and the
+        // watch's menu said +4 C, so the number the menu shows comes from
+        // somewhere else - and these are the other places.
+        struct Collected
+        {
+            QStringList paths;
+            std::vector<std::vector<uint8_t>> bodies;
+            QStringList summaries;
+        };
+        auto collected = std::make_shared<Collected>();
+        collected->paths << QStringLiteral("/Weather/Info") << QStringLiteral("/Weather/Current");
+        // Spread over the whole range: the first four were from 11 October,
+        // and whether anything further in is newer is what is being asked.
+        static const int kForecastIndexes[] = {0, 1, 2, 3, 4, 6, 8, 12, 16, 24, 36, 48, 60, 72, 84, 95, 96, 120};
+        for (int n : kForecastIndexes)
+            collected->paths << QStringLiteral("/Weather/Forecast/%1").arg(n);
+        for (int n = 0; n < 2; ++n)
+            collected->paths << QStringLiteral("/Weather/Daily/%1").arg(n);
+        collected->paths << QStringLiteral("/Weather/HourlyAqi/0")
+                         << QStringLiteral("/Weather/DailyUvi/0");
+
+        auto step = std::make_shared<std::function<void(int)>>();
+        *step = [this, collected, step](int index) {
+            if (index < collected->paths.size()) {
+                const QString path = collected->paths.at(index);
+                m_whiteboardClient->readValue(path,
+                        [this, collected, step, index, path](bool ok,
+                                                              const std::vector<uint8_t> &body,
+                                                              const QString &error) {
+                    collected->bodies.push_back(ok ? body : std::vector<uint8_t>());
+                    collected->summaries.append(index < 2 ? QString()
+                            : QStringLiteral("%1: %2").arg(path.mid(9), blobSummary(ok, body, error)));
+                    (*step)(index + 1);
+                });
+                return;
+            }
+
+            const std::vector<uint8_t> &info = collected->bodies.at(0);
+            const std::vector<uint8_t> &current = collected->bodies.at(1);
+            const WatchWeatherRead watch =
+                    decodeWatchWeather(!info.empty(), info, !current.empty(), current);
+
+            QStringList watchLines;
+            watchLines.append(watch.text);
+            for (const QString &line : collected->summaries) {
+                if (!line.isEmpty())
+                    watchLines.append(line);
+            }
+            const QString watchText = watchLines.join(QLatin1Char('\n'));
+
+            // Everything the watch said, in full, for the file.
+            QString watchSide = watchText;
+            for (int i = 0; i < collected->paths.size(); ++i) {
+                watchSide += QStringLiteral("\n%1 hex: %2").arg(collected->paths.at(i),
+                                                                 hexOf(collected->bodies.at(i)));
+            }
+
+            // Written whatever comes next, so a failure still leaves the bytes.
+            auto save = [watchSide](int status, const QByteArray &body) {
+                const QString dir = QStandardPaths::writableLocation(
+                        QStandardPaths::DocumentsLocation) + QStringLiteral("/SuuntoSync");
+                if (!QDir().mkpath(dir))
+                    return QString();
+                const QString out = QStringLiteral("%1/weather-diagnostic_%2.txt")
+                        .arg(dir, QDateTime::currentDateTime().toString(
+                                    QStringLiteral("yyyy-MM-dd_HHmm")));
+                QFile file(out);
+                if (!file.open(QIODevice::WriteOnly))
+                    return QString();
+                file.write(watchSide.toUtf8());
+                file.write("\n\nServer, HTTP ");
+                file.write(QByteArray::number(status));
+                file.write(":\n");
+                file.write(body);
+                file.write("\n");
+                file.close();
+                return out;
+            };
+
+            if (!watch.haveLocation) {
+                const QString saved = save(0, QByteArray());
+                finishWifi(watchText + QLatin1Char('\n')
+                           + tr("Without a position there is nothing to ask the server.\n"
+                                "Info hex: %1").arg(hexOf(info))
+                           + (saved.isEmpty() ? QString() : tr("\nSaved to %1.").arg(saved)));
+                return;
+            }
+
+            m_tokenVault->loadSecret(CloudAccountStore::TokenSecretName,
+                    [this, watchText, watch, save](bool ok, const QByteArray &sessionKey,
+                                                     const QString &vaultError) {
+                if (!ok) {
+                    finishWifi(watchText + QLatin1Char('\n')
+                               + tr("Could not read the stored session: %1").arg(vaultError));
+                    return;
+                }
+                m_cloudClient->fetchWatchKey(QString::fromUtf8(sessionKey),
+                        [this, watchText, watch, save](bool keyOk, const QString &watchKey,
+                                                         const QString &keyError) {
+                    if (!keyOk) {
+                        finishWifi(watchText + QLatin1Char('\n')
+                                   + tr("No watch key: %1").arg(keyError));
+                        return;
+                    }
+                    m_cloudClient->fetchWatchWeather(watchKey, watch.latitude, watch.longitude,
+                            [this, watchText, save](bool httpOk, int status,
+                                                      const QByteArray &body,
+                                                      const QString &httpError) {
+                        const QString server = httpOk
+                                ? tr("Server answered HTTP %1, %2 bytes.\n%3")
+                                          .arg(status).arg(body.size()).arg(describeServerWeather(body))
+                                : tr("The server did not answer: HTTP %1, %2. %3")
+                                          .arg(status).arg(httpError,
+                                                             QString::fromUtf8(body.left(200)));
+                        const QString saved = save(status, body);
+                        finishWifi(watchText + QLatin1Char('\n') + server
+                                   + (saved.isEmpty() ? QString()
+                                                      : tr("\nSaved to %1.").arg(saved)));
+                    });
+                });
+            });
+        };
+        (*step)(0);
     });
 }
 

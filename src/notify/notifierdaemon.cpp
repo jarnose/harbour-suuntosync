@@ -19,6 +19,17 @@ const int kRetryMs = 5000;
 // One line an hour saying what BlueZ believes about the watch, so a night has a
 // timeline even when nothing happens in it - which is exactly when it matters.
 const int kHeartbeatMs = 60 * 60 * 1000;
+// EXPERIMENT (2026-12-23, Suunto 9). Captured with btmon: after 38 minutes
+// with no traffic on an open link the watch hung up itself (HCI reason
+// 0x13), never advertised again, and the next connection found that it had
+// forgotten the bond ("PIN or Key Missing"). A link that was still being
+// talked to, or that merely timed out at the radio, kept its key. If a read
+// every few minutes keeps the watch from ever deciding the link is idle,
+// the bond should survive the night. Only an *open* link is touched - this
+// never starts a connection - and the answer is logged, battery included,
+// so the log shows each tick.
+const int kKeepAliveMs = 5 * 60 * 1000;
+const char *kKeepAlivePath = "/Device/Power/BatteryLevel";
 // How long a notification is worth delivering. Two minutes is long enough to
 // cover a watch that was simply asleep and short enough that nobody is
 // surprised by what turns up on their wrist.
@@ -85,6 +96,7 @@ NotifierDaemon::NotifierDaemon(const QString &databasePath, bool dryRun, QObject
     , m_contacts(new ContactLookup(this))
     , m_retry(new QTimer(this))
     , m_heartbeat(new QTimer(this))
+    , m_keepAlive(new QTimer(this))
     , m_attachTimeout(new QTimer(this))
     , m_ringTimeout(new QTimer(this))
     , m_link(QFileInfo(databasePath).absolutePath(), WatchLink::Background)
@@ -97,6 +109,9 @@ NotifierDaemon::NotifierDaemon(const QString &databasePath, bool dryRun, QObject
         subscribeWatchLink();
         qInfo().noquote() << QStringLiteral("link heartbeat: %1").arg(linkSnapshot());
     });
+
+    m_keepAlive->setInterval(kKeepAliveMs);
+    connect(m_keepAlive, &QTimer::timeout, this, &NotifierDaemon::keepAliveTick);
 
     m_ringTimeout->setSingleShot(true);
     m_ringTimeout->setInterval(kRingTimeoutMs);
@@ -164,6 +179,7 @@ bool NotifierDaemon::start(QString *error, bool withMonitor)
     subscribeWatchLink();
     qInfo().noquote() << QStringLiteral("link at start: %1").arg(linkSnapshot());
     m_heartbeat->start();
+    m_keepAlive->start();
 
     connect(m_adapter, &BluezAdapter::deviceUpdated, this, &NotifierDaemon::onDeviceUpdated);
     connect(m_adapter, &BluezAdapter::connectFinished, this,
@@ -433,15 +449,47 @@ void NotifierDaemon::requestRead(const QString &path)
     m_queue.append(pending);
 }
 
-void NotifierDaemon::requestWriteEnum(const QString &path, quint8 value)
+void NotifierDaemon::requestWriteEnum(const QString &path, quint8 value, quint16 type)
 {
     Pending pending;
     pending.kind = Pending::WriteEnum;
     pending.path = path;
     pending.value = value;
+    pending.type = type;
     pending.queuedAtMs = QDateTime::currentMSecsSinceEpoch();
     m_oneShot = true;
     m_queue.append(pending);
+}
+
+void NotifierDaemon::keepAliveTick()
+{
+    // Nothing to keep alive, or something already going on that is itself
+    // traffic. A notification in the queue will be delivered within moments.
+    if (m_dryRun || m_busy || !m_queue.isEmpty() || m_watch.objectPath.isEmpty())
+        return;
+    // Never start a connection for this: a link that is already down is
+    // not this timer's to bring up, and doing so would turn a quiet night
+    // into a stream of connect attempts.
+    if (!watchIsConnected()) {
+        qDebug() << "keep-alive: the link is down, nothing to keep alive";
+        return;
+    }
+    // The application owns the watch right now; its own session is the
+    // traffic. Asking for the lock only to find it taken would make pump()
+    // retry every five seconds for the queue's whole age bound.
+    QString error;
+    if (!m_link.tryClaim(&error)) {
+        qDebug().noquote() << "keep-alive: skipped," << error;
+        return;
+    }
+    m_link.release();
+
+    Pending pending;
+    pending.kind = Pending::Read;
+    pending.path = QString::fromLatin1(kKeepAlivePath);
+    pending.queuedAtMs = QDateTime::currentMSecsSinceEpoch();
+    m_queue.append(pending);
+    pump();
 }
 
 void NotifierDaemon::letGo()
@@ -709,7 +757,7 @@ void NotifierDaemon::pump()
                 return;
             }
             pump();
-        });
+        }, pending.type);
     } else if (pending.kind == Pending::Remove) {
         m_client->removeNotification(pending.removeId,
                                       [this, pending](bool ok, bool answered,

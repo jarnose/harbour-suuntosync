@@ -572,6 +572,17 @@ Page {
 
             Button {
                 x: Theme.horizontalPageMargin
+                // Whose fault a wrong forecast is: asks the weather server
+                // the way the watch does, with the watch's own position,
+                // and sets the answer beside what the watch holds.
+                text: qsTr("Compare the watch's weather with the server's")
+                enabled: !AppController.wifiBusy && AppController.watchPaired
+                         && AppController.cloudSignedIn
+                onClicked: AppController.diagnoseWatchWeather()
+            }
+
+            Button {
+                x: Theme.horizontalPageMargin
                 // The watch is the only one that knows whether its own
                 // download worked; this is where it says so.
                 text: qsTr("Read the watch's event log")

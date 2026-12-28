@@ -241,7 +241,24 @@ public:
     // /Settings/... toggle looks like on the wire. Confirmed against the
     // official app writing /Settings/Unit/WeekType; see
     // Mds::kParamSmallEnum.
-    void putSmallEnum(const QString &path, quint8 value, SimpleCallback callback);
+    // `type` is the wire type code, 3 for an enum; /Settings/Ble/AncsEnabled
+    // reads back as type 1 and refused a type-3 write with 400.
+    void putSmallEnum(const QString &path, quint8 value, SimpleCallback callback,
+                      quint16 type = Mds::kParamSmallEnum);
+
+    // Marks one workout in the watch's logbook as synced, the way the
+    // official app does after it has taken a workout: GET
+    // /Logbook/byId/<id>/Flags for a handle, then PUT the value 3 through
+    // it. The watch's own list of unsynchronised logs
+    // (/Logbook/UnsynchronisedLogs) is what the official app uses to decide
+    // what is new, so a workout this app has taken but never marked is sent
+    // to the Suunto cloud a second time by the official app.
+    //
+    // The callback's `gone` is true when the **watch answered** and refused
+    // - the workout is no longer in its logbook, say - as opposed to the
+    // link failing. Only the second is worth trying again.
+    using MarkSyncedCallback = std::function<void(bool ok, bool gone, const QString &error)>;
+    void markLogbookSynced(const QString &logbookId, MarkSyncedCallback callback);
 
     // Writes a GPS ephemeris blob to the watch, which is how a watch with
     // no WiFi of its own gets assisted GPS (docs/watch-push-resources.md).

@@ -122,6 +122,17 @@ class AppController : public QObject
     Q_PROPERTY(bool autoUploadSuuntoHealth READ autoUploadSuuntoHealth
                        WRITE setAutoUploadSuuntoHealth NOTIFY autoUploadChanged)
 
+    // Whether a workout that has gone to the Suunto cloud is also marked as
+    // synced **on the watch** (/Logbook/byId/<id>/Flags), which is what keeps
+    // the official Suunto app from sending it again. Off by default: it
+    // changes a record on the watch.
+    Q_PROPERTY(bool markSyncedOnWatch READ markSyncedOnWatch
+                       WRITE setMarkSyncedOnWatch NOTIFY watchMarksChanged)
+    // How many workouts are waiting to be marked - the watch has to be in
+    // reach for that, so they queue.
+    Q_PROPERTY(int pendingWatchMarks READ pendingWatchMarks NOTIFY watchMarksChanged)
+    Q_PROPERTY(bool watchMarkBusy READ watchMarkBusy NOTIFY watchMarksChanged)
+
 public:
     explicit AppController(QObject *parent = nullptr);
     ~AppController() override;
@@ -699,6 +710,18 @@ public:
     bool autoUploadSuuntoHealth() const { return m_autoUploadSuuntoHealth; }
     void setAutoUploadSuuntoHealth(bool enabled);
 
+    bool markSyncedOnWatch() const { return m_markSyncedOnWatch; }
+    void setMarkSyncedOnWatch(bool enabled);
+    int pendingWatchMarks() const { return m_pendingWatchMarks.size(); }
+    bool watchMarkBusy() const { return m_watchMarkBusy; }
+
+    // Marks the queued workouts on the watch now. Also runs by itself after
+    // an upload and at the end of "Sync everything".
+    Q_INVOKABLE void flushWatchMarks();
+    // Queues every workout already sent to the Suunto cloud, for a person
+    // who switches the setting on after the fact, and then flushes.
+    Q_INVOKABLE void markUploadedWorkoutsOnWatch();
+
     // ---- the watch's WiFi ----
     QString wifiSsid() const { return m_wifiSsid; }
     bool isWifiKeyStored() const { return m_wifiKeyStored; }
@@ -795,6 +818,14 @@ public:
     // that kept timing out; the watch's weather is readable over BLE even
     // though it is never pushed over it.
     Q_INVOKABLE void readWatchWeatherState();
+
+    // The comparison that says whose fault a wrong forecast is: reads what
+    // the watch holds (/Weather/Info, /Weather/Current), then asks the
+    // weather server the way the watch does - same URL, same key, the
+    // watch's own coordinates - and puts the two side by side. The whole
+    // server answer and the raw bytes go to Documents/SuuntoSync. Nothing is
+    // written to the watch.
+    Q_INVOKABLE void diagnoseWatchWeather();
 
     // Reads the watch's own event log, /Analytics/Data, and reports the
     // lines about weather and WiFi in it. A diagnostic: the watch is the
@@ -940,6 +971,7 @@ signals:
     void storeBusyChanged();
     void storeChanged();
     void autoUploadChanged();
+    void watchMarksChanged();
     void wifiChanged();
     void mapsBusyChanged();
     void mapsChanged();
@@ -1097,6 +1129,12 @@ private:
     bool m_storeBusy = false;
     bool m_autoUploadSuuntoWorkouts = false;
     bool m_autoUploadSuuntoHealth = false;
+    bool m_markSyncedOnWatch = false;
+    // Logbook ids, not workout keys: "ble_" is what makes one a key.
+    QStringList m_pendingWatchMarks;
+    bool m_watchMarkBusy = false;
+    int m_watchMarkDone = 0;
+    WatchSession m_markSession;
     QVariantList m_mapCatalogue;
     QVariantList m_mapLibrary;
     bool m_mapsBusy = false;
@@ -1273,6 +1311,11 @@ private:
     // to the Suunto cloud without being asked. Takes the keys that sync
     // actually stored, because that is what the setting is about.
     void autoUploadAfterSync(const QVector<QString> &keys);
+    // Puts a workout that has just gone to the cloud on the list of those to
+    // mark on the watch, if the person has asked for that.
+    void queueWatchMark(const QString &workoutKey);
+    void markNextOnWatch();
+    void finishWatchMarks(const QString &failure);
     // The end of a watch health sync: sends what the accounts that want
     // health data have not got.
     void autoUploadHealthAfterSync();

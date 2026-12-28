@@ -27,6 +27,7 @@ int main(int argc, char *argv[])
     QString readPath;
     QString writePath;
     int writeValue = -1;
+    int writeType = 3;
     const QStringList arguments = app.arguments();
     for (int i = 1; i < arguments.size(); ++i) {
         const QString argument = arguments.at(i);
@@ -43,12 +44,15 @@ int main(int argc, char *argv[])
         } else if (argument == QStringLiteral("--write-enum") && i + 2 < arguments.size()) {
             writePath = arguments.at(++i);
             writeValue = arguments.at(++i).toInt();
+            // Optional wire type code after the value, e.g. 1 for a bool.
+            if (i + 1 < arguments.size() && !arguments.at(i + 1).startsWith(QLatin1String("--")))
+                writeType = arguments.at(++i).toInt();
         } else {
             qCritical().noquote()
                     << QStringLiteral("usage: %1 [--dry-run] [--database <file>] "
                                        "[--log <file>|--no-log]\n"
                                        "       %1 --read <watch resource path>\n"
-                                       "       %1 --write-enum <watch resource path> <0-255>")
+                                       "       %1 --write-enum <watch resource path> <0-255> [wire type, default 3]")
                                .arg(arguments.value(0));
             return 2;
         }
@@ -88,7 +92,8 @@ int main(int argc, char *argv[])
         if (!readPath.isEmpty())
             daemon.requestRead(readPath);
         else
-            daemon.requestWriteEnum(writePath, static_cast<quint8>(writeValue));
+            daemon.requestWriteEnum(writePath, static_cast<quint8>(writeValue),
+                                    static_cast<quint16>(writeType));
 
         // Nothing to wait for for ever: a watch out of range should end the
         // process rather than hold a terminal open.

@@ -1,4 +1,6 @@
 #include "suuntocloudclient.h"
+
+#include <QTimer>
 #include "suuntoauth.h"
 #include "iso8601.h"
 
@@ -308,6 +310,42 @@ void SuuntoCloudClient::removeMapRegion(const QString &sessionKey, const QString
         }
         const QString error = envelopeError(QJsonDocument::fromJson(answer).object());
         callback(error.isEmpty(), error);
+    });
+}
+
+void SuuntoCloudClient::fetchWatchWeather(const QString &watchKey, double latitude,
+                                          double longitude, RawGetCallback callback)
+{
+    // Same URL the watch builds: `weather.sports-tracker.com`, path
+    // /weather/watch/combined, `lon`, `lat`, `region`. GLOBAL is the region
+    // for everywhere except China, which has a host of its own.
+    QUrl url(QStringLiteral("https://weather.sports-tracker.com/weather/watch/combined"));
+    url.setQuery(QStringLiteral("lon=%1&lat=%2&region=GLOBAL")
+                         .arg(QString::number(longitude, 'f', 6),
+                              QString::number(latitude, 'f', 6)));
+
+    QNetworkRequest request(url);
+    request.setRawHeader("STTAuthorization",
+                          QStringLiteral("WatchUserKey %1").arg(watchKey).toUtf8());
+    request.setRawHeader("User-Agent", kUserAgent.toUtf8());
+
+    QNetworkReply *reply = m_network->get(request);
+    // No transfer timeout in this Qt; a request that never answers would
+    // keep the diagnostic busy for ever.
+    QTimer::singleShot(25000, reply, [reply]() {
+        if (reply->isRunning())
+            reply->abort();
+    });
+    connect(reply, &QNetworkReply::finished, this, [reply, callback]() {
+        reply->deleteLater();
+        const QByteArray body = reply->readAll();
+        const int status =
+                reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        if (reply->error() != QNetworkReply::NoError) {
+            callback(false, status, body, reply->errorString());
+            return;
+        }
+        callback(true, status, body, QString());
     });
 }
 

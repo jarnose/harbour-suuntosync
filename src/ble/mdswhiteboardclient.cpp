@@ -1592,11 +1592,11 @@ void MdsWhiteboardClient::putString(const QString &path, const QString &value,
 }
 
 void MdsWhiteboardClient::putSmallEnum(const QString &path, quint8 value,
-                                        SimpleCallback callback)
+                                        SimpleCallback callback, quint16 type)
 {
     getRaw([path](uint16_t requestId) {
         return Mds::encodeGetRequest(requestId, path.toStdString());
-    }, [this, path, value, callback](bool ok, const Mds::Frame &ack, const QString &error) {
+    }, [this, path, value, type, callback](bool ok, const Mds::Frame &ack, const QString &error) {
         if (!ok) {
             callback(false, tr("GET %1 failed: %2").arg(path, error));
             return;
@@ -1606,15 +1606,62 @@ void MdsWhiteboardClient::putSmallEnum(const QString &path, quint8 value,
             return;
         }
         const std::vector<uint8_t> ackBody = ack.body;
-        getRaw([ackBody, value](uint16_t requestId) {
+        getRaw([ackBody, value, type](uint16_t requestId) {
             return Mds::encodePut(requestId, ackBody,
-                                   { { Mds::kParamSmallEnum, { value } } });
-        }, [path, callback](bool putOk, const Mds::Frame &, const QString &putError) {
+                                   { { type, { value } } });
+        }, [path, callback](bool putOk, const Mds::Frame &putFrame, const QString &putError) {
             if (!putOk) {
                 callback(false, tr("PUT %1 failed: %2").arg(path, putError));
                 return;
             }
+            // "ok" only means a reply came. A watch that refuses the write
+            // answers all the same - the Suunto 9's AncsEnabled switch
+            // "succeeded" and then read back unchanged, which looked like a
+            // switch that did nothing.
+            const uint16_t status = statusOf(putFrame);
+            if (status != 200) {
+                callback(false, tr("PUT %1 was refused with status %2").arg(path).arg(status));
+                return;
+            }
             callback(true, QString());
+        });
+    });
+}
+
+void MdsWhiteboardClient::markLogbookSynced(const QString &logbookId, MarkSyncedCallback callback)
+{
+    const QString path = QStringLiteral("/Logbook/byId/%1/Flags").arg(logbookId);
+    getRaw([path](uint16_t requestId) {
+        return Mds::encodeGetRequest(requestId, path.toStdString());
+    }, [this, path, callback](bool ok, const Mds::Frame &ack, const QString &error) {
+        if (!ok) {
+            callback(false, false, tr("GET %1 failed: %2").arg(path, error));
+            return;
+        }
+        if (statusOf(ack) != 200 || ack.body.size() < 6) {
+            // The watch heard the request and said no: a workout it no
+            // longer has, most likely.
+            callback(false, true, tr("The watch refused %1 (status %2)")
+                                          .arg(path).arg(statusOf(ack)));
+            return;
+        }
+        const std::vector<uint8_t> ackBody = ack.body;
+        getRaw([ackBody](uint16_t requestId) {
+            // 3, as the official app writes it for every workout it marks.
+            return Mds::encodePut(requestId, ackBody,
+                                   { { Mds::kParamUInt16, { 0x03, 0x00 } } });
+        }, [path, callback](bool putOk, const Mds::Frame &frame, const QString &putError) {
+            if (!putOk) {
+                callback(false, false, tr("PUT %1 failed: %2").arg(path, putError));
+                return;
+            }
+            const uint16_t status = statusOf(frame);
+            if (status != 200 && status != 202) {
+                callback(false, true, tr("The watch answered %1 to the write (status %2)")
+                                              .arg(path).arg(status));
+                return;
+            }
+            callback(true, false, QString());
         });
     });
 }

@@ -309,6 +309,21 @@ void testFileReadMatchesTheCapture()
               "86030000");
 }
 
+// The write that marks a workout as synced on the watch, from
+// btsnoop_s7_weather_wifion_20261019.log: reqid 0x0202, PUT, eleven bytes -
+// the six-byte handle, one parameter of type 0x0005, and the value 3.
+void testFlagsWriteMatchesTheCapture()
+{
+    const std::vector<uint8_t> ack = { 0x00, 0x24, 0x10, 0x01, 0x80, 0x00 };
+    const std::vector<uint8_t> frame =
+            Mds::encodePut(0x0202, ack, { { Mds::kParamUInt16, { 0x03, 0x00 } } });
+    const std::vector<uint8_t> expectedBody = fromHex("0024100180000105000300");
+    // 7 bytes of SLIP/header in front and 5 (CRC + terminator) behind, the
+    // same slicing the file-read test uses.
+    const std::vector<uint8_t> body(frame.begin() + 7, frame.end() - 5);
+    expectEq("Flags write body matches the capture", toHex(body), toHex(expectedBody));
+}
+
 // PUT frames, byte-for-byte against the 2026-09-23 capture. These are the
 // first writes this project encodes; everything before was a read.
 void testPutMatchesTheCapture()
@@ -428,6 +443,7 @@ int main()
     testTimelineFileFetchMatchesTheCapture();
     testFileReadMatchesTheCapture();
     testPutMatchesTheCapture();
+    testFlagsWriteMatchesTheCapture();
     testEntriesIsTheZeroParameterCase();
     testEncodeLogbookEntries();
     testEncodeSystemMode();

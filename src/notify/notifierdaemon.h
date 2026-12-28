@@ -56,7 +56,7 @@ public:
     // 9 Baro refusing notifications with 400 was three round trips of
     // "what does the switch say" before this was worth building.
     void requestRead(const QString &path);
-    void requestWriteEnum(const QString &path, quint8 value);
+    void requestWriteEnum(const QString &path, quint8 value, quint16 type = 3);
 
 signals:
     void finished(bool ok);
@@ -87,6 +87,7 @@ private:
         quint32 removeId = 0;
         QString path;
         quint8 value = 0;
+        quint16 type = 3;
         // How many times this has been handed to the watch and timed out.
         // A failed send used to be dropped outright, which meant one
         // timeout lost a notification - or, worse, lost a *removal*, so a
@@ -138,6 +139,10 @@ private:
     QString linkSnapshot();
     QString m_linkSubscribedPath;
     QTimer *m_heartbeat;
+    // An experiment, see kKeepAliveMs: keeps an already-open link from going
+    // quiet by reading something trivial from the watch now and then.
+    QTimer *m_keepAlive;
+    void keepAliveTick();
     // Connect attempts in a row that BlueZ refused, for the log's sake.
     int m_connectFailures = 0;
     LinkHealth m_linkHealth;

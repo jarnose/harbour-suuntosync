@@ -179,6 +179,17 @@ public:
             std::function<void(bool ok, const QString &watchKey, const QString &error)>;
     void fetchWatchKey(const QString &sessionKey, WatchKeyCallback callback);
 
+    // The request the **watch** makes for its own forecast, repeated from the
+    // phone so the two answers can be compared (found in the firmware, fw
+    // 2.53.42: URL builder at 0x198fec, header name `STTAuthorization`, value
+    // the watch key as the phone writes it into
+    // /Settings/Wifi/Cloud/STTAuthorization). The reply is handed back raw:
+    // its shape is the watch's to parse, and this is a diagnostic.
+    using RawGetCallback = std::function<void(bool ok, int httpStatus,
+                                               const QByteArray &body, const QString &error)>;
+    void fetchWatchWeather(const QString &watchKey, double latitude, double longitude,
+                            RawGetCallback callback);
+
     // ---- offline maps ----
     //
     // The watch downloads the tiles itself over WiFi; the phone's whole

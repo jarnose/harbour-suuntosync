@@ -301,6 +301,20 @@ struct FetchParameter
 // suggests.
 constexpr uint16_t kParamSmallEnum = 0x0003;
 
+// A boolean, one byte on the wire. Measured on a Suunto 9 on 2026-12-23:
+// /Settings/Ble/AncsEnabled reads back as [200][01 00][value] - type 1 - and
+// a write using kParamSmallEnum is refused with 400, while this type is
+// accepted and the value changes. So the switch in Settings never worked
+// for any watch; only the *reads* did.
+constexpr uint16_t kParamBool = 0x0001;
+
+// A 16-bit unsigned value, two bytes on the wire, little-endian. Seen once,
+// and on exactly one resource: the official app marking a workout as synced
+// writes /Logbook/byId/<id>/Flags as [ack6][01][05 00][03 00] - one
+// parameter of this type holding the value 3 - for every one of five
+// workouts (btsnoop_s7_weather_wifion_20261019.log).
+constexpr uint16_t kParamUInt16 = 0x0005;
+
 // The three confirmed type codes.
 constexpr uint16_t kParamInt32 = 0x0006;
 // A 32-bit value again, and the difference from kParamInt32 is the resource,

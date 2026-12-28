@@ -15,6 +15,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <fstream>
 #include <string>
 #include <vector>
@@ -46,6 +47,37 @@ std::vector<uint8_t> readFile(const std::string &path)
     std::ifstream in(path, std::ios::binary);
     return std::vector<uint8_t>((std::istreambuf_iterator<char>(in)),
                                   std::istreambuf_iterator<char>());
+}
+
+// Little-endian value builders for the hand-made 9 Baro file below.
+std::vector<uint8_t> le64(uint64_t v)
+{
+    std::vector<uint8_t> out(8);
+    for (int i = 0; i < 8; ++i)
+        out[i] = static_cast<uint8_t>(v >> (8 * i));
+    return out;
+}
+
+std::vector<uint8_t> f32(float v)
+{
+    std::vector<uint8_t> out(4);
+    std::memcpy(out.data(), &v, 4);
+    return out;
+}
+
+Sbem::Chunk chunk(uint16_t id, std::vector<uint8_t> value)
+{
+    Sbem::Chunk c;
+    c.id = id;
+    c.value = std::move(value);
+    return c;
+}
+
+std::vector<uint8_t> text(const std::string &s)
+{
+    std::vector<uint8_t> out(s.begin(), s.end());
+    out.push_back(0);
+    return out;
 }
 
 } // namespace
@@ -131,6 +163,65 @@ int main()
         if (nights[i - 1].startMs < nights[i].startMs) {
             check(false, "nights are ordered newest first");
             break;
+        }
+    }
+
+    // The Race's file has no segment markers, so nothing in it is partial.
+    {
+        bool anyPartial = false;
+        for (const SleepTimeline::Night &n : nights)
+            anyPartial = anyPartial || n.partial;
+        check(!anyPartial, "a Race file has no partial nights");
+    }
+
+    // The Suunto 9 Baro's layout, as reported in jarnose/harbour-suuntosync#1
+    // (hand-made from that description, NOT a capture): per segment a start
+    // marker, an end marker and a summary. Two segments with a gap between.
+    {
+        const std::string src = "suunto-247-sleep-TEST";
+        const uint64_t t1 = 1766000000000ULL;          // ms
+        const uint64_t t2 = t1 + 4ULL * 3600 * 1000;   // a later segment
+        std::vector<Sbem::Chunk> file;
+        auto segment = [&](uint64_t startMs, float duration, float deep, uint8_t quality,
+                           bool withHr) {
+            const uint64_t endMs = startMs + static_cast<uint64_t>(duration) * 1000;
+            file.push_back(chunk(14, le64(startMs * 1000)));
+            file.push_back(chunk(13, text(src)));
+            file.push_back(chunk(1, { 0 }));
+            file.push_back(chunk(14, le64(endMs * 1000)));
+            file.push_back(chunk(13, text(src)));
+            file.push_back(chunk(1, { 1 }));
+            file.push_back(chunk(14, le64(startMs * 1000)));
+            file.push_back(chunk(13, text(src)));
+            file.push_back(chunk(2, le64(startMs * 1000)));
+            file.push_back(chunk(3, f32(duration)));
+            file.push_back(chunk(4, f32(0)));
+            file.push_back(chunk(5, { quality }));
+            file.push_back(chunk(6, f32(deep)));
+            file.push_back(chunk(7, f32(withHr ? 0.8f : 0.0f)));
+            if (withHr)
+                file.push_back(chunk(8, f32(0.95f)));
+        };
+        segment(t1, 7200, 1800, 80, true);
+        segment(t2, 3600, 600, 255, false);
+
+        const std::vector<SleepTimeline::Night> got = SleepTimeline::decode(file);
+        check(got.size() == 2, "9 Baro layout: two summaries become two rows, markers none ("
+                                + std::to_string(got.size()) + ")");
+        if (got.size() == 2) {
+            // Newest first.
+            const SleepTimeline::Night &late = got[0];
+            const SleepTimeline::Night &early = got[1];
+            check(early.partial && late.partial, "9 Baro layout: rows are marked partial");
+            check(early.startMs == static_cast<int64_t>(t1), "9 Baro layout: start time");
+            checkNear(early.durationSeconds, 7200, 0.5, "9 Baro layout: duration");
+            checkNear(early.deepSeconds, 1800, 0.5, "9 Baro layout: deep sleep");
+            check(early.qualityPercent == 80, "9 Baro layout: quality");
+            checkNear(early.heartRateAvgHz, 0.95, 1e-6, "9 Baro layout: average heart rate (Hz)");
+            check(late.qualityPercent == -1, "9 Baro layout: quality 255 is 'no value'");
+            checkNear(late.heartRateAvgHz, 0.0, 1e-9, "9 Baro layout: no heart rate recorded");
+            check(early.stages.empty() && early.lightSeconds == 0 && early.remSeconds == 0,
+                  "9 Baro layout: no stages, no light/REM");
         }
     }
 

@@ -3438,12 +3438,18 @@ void AppController::startWatchHealthSync(const WatchSession &session)
         }
 
         QVector<HealthEntry> entries;
+        // Rows from a thin file (a Suunto 9 Baro's segments: no light/REM
+        // split, no sleep id) are kept on the phone but not offered to the
+        // Suunto cloud - a row of zeros there is worse than no row. They go
+        // in through the same door as rows that came *from* the cloud,
+        // which is the one that leaves the pending flag clear.
+        QVector<HealthEntry> localOnly;
         for (const SleepTimeline::Night &night : nights) {
             HealthEntry entry;
             entry.kind = QStringLiteral("sleep");
             entry.timestamp = night.startMs;
             entry.data = sleepEntryJson(night);
-            entries.append(entry);
+            (night.partial ? localOnly : entries).append(entry);
 
             for (const SleepTimeline::StageSample &stage : night.stages) {
                 QJsonObject o;
@@ -3462,6 +3468,11 @@ void AppController::startWatchHealthSync(const WatchSession &session)
 
         QString storeError;
         // fromWatch: these rows are candidates for pushing to the cloud.
+        if (!localOnly.isEmpty() && !m_healthStore->upsert(localOnly, &storeError, false)) {
+            emit errorOccurred(tr("Could not save sleep data: %1").arg(storeError));
+            fetchWatchRecovery(session);
+            return;
+        }
         if (!m_healthStore->upsert(entries, &storeError, true)) {
             emit errorOccurred(tr("Could not save sleep data: %1").arg(storeError));
             fetchWatchRecovery(session);

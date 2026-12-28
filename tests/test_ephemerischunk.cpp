@@ -101,6 +101,38 @@ int main()
     check(chunks == 136, "the file needs 136 chunks (" + std::to_string(chunks) + ")");
     check(rebuilt == blob, "every byte of the file survives the chunking, in order");
 
+    // The file the cloud serves now is 65536 bytes (jarnose/harbour-suuntosync#1:
+    // 145 chunks, the last 304 bytes). Synthetic bytes, since only the
+    // chunking is in question.
+    {
+        std::vector<uint8_t> big(65536);
+        for (size_t i = 0; i < big.size(); ++i)
+            big[i] = static_cast<uint8_t>((i * 31 + 7) & 0xFF);
+        size_t at = 0;
+        size_t count = 0;
+        size_t lastLength = 0;
+        std::vector<uint8_t> joined;
+        while (at < big.size()) {
+            const size_t length = std::min<size_t>(453, big.size() - at);
+            at += length;
+            const std::vector<uint8_t> body = bodyOf(
+                    Mds::encodeEphemerisChunk(1, ack, static_cast<uint32_t>(big.size()),
+                                                static_cast<uint32_t>(at),
+                                                big.data() + at - length, length));
+            if (body.size() < 18) {
+                check(false, "65536: chunk body too short to parse");
+                break;
+            }
+            joined.insert(joined.end(), body.begin() + 18, body.end());
+            lastLength = length;
+            ++count;
+        }
+        check(count == 145, "65536 bytes need 145 chunks (" + std::to_string(count) + ")");
+        check(lastLength == 304, "65536: the final chunk is 304 bytes ("
+               + std::to_string(lastLength) + ")");
+        check(joined == big, "65536: every byte survives the chunking, in order");
+    }
+
     // A chunk longer than the length field can describe must be refused
     // rather than silently truncated.
     bool threw = false;

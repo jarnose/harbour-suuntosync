@@ -91,12 +91,20 @@ std::vector<Night> decode(const std::vector<Sbem::Chunk> &chunks)
     Stage pendingStage = Stage::Awake;
     int64_t pendingStart = 0;
     int pendingParts = 0;
+    // What the current entry carried, for deciding below whether it is a
+    // full night or one of the Suunto 9 Baro's thin segments.
+    bool sawLightOrRem = false;
 
     auto flush = [&]() {
-        if (haveCurrent && current.isValid())
+        if (haveCurrent && current.isValid()) {
+            // A summary with neither light sleep nor REM in it is not a
+            // night the cloud would recognise; see the header.
+            current.partial = !sawLightOrRem;
             nights.push_back(current);
+        }
         current = Night();
         haveCurrent = false;
+        sawLightOrRem = false;
         pendingParts = 0;
     };
 
@@ -117,8 +125,8 @@ std::vector<Night> decode(const std::vector<Sbem::Chunk> &chunks)
         case kDuration:        current.durationSeconds = readFloat(chunk.value); break;
         case kOnsetLatency:    current.onsetLatencySeconds = readFloat(chunk.value); break;
         case kDeep:            current.deepSeconds = readFloat(chunk.value); break;
-        case kLight:           current.lightSeconds = readFloat(chunk.value); break;
-        case kRem:             current.remSeconds = readFloat(chunk.value); break;
+        case kLight:           current.lightSeconds = readFloat(chunk.value); sawLightOrRem = true; break;
+        case kRem:             current.remSeconds = readFloat(chunk.value); sawLightOrRem = true; break;
         case kWakeBeforeOffBed: current.wakeBeforeOffBedSeconds = readFloat(chunk.value); break;
         case kWakeAfterOnset:  current.wakeAfterOnsetSeconds = readFloat(chunk.value); break;
         case kHeartRateMin:    current.heartRateMinHz = readFloat(chunk.value); break;

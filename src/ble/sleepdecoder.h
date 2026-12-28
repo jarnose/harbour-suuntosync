@@ -47,6 +47,18 @@
 // Id 24 (float) appears but was zero in every captured night, so it is
 // read and ignored rather than named on a guess.
 //
+// **The Suunto 9 Baro writes a thinner file** (reported from an HCI capture
+// of the official app on fw 2.26.8, jarnose/harbour-suuntosync#1; not seen
+// on a watch here). The structure is the Race's - per sleep segment three
+// entries opening with ids 14 and 13: a start marker (id 1 = 0), an end
+// marker (id 1 = 1) and a summary - but the summary carries ids 2-8 only.
+// There are no stage triples and nothing for light sleep, REM, HRV, SpO2
+// or the sleep id, and a night is several such segments with gaps. The
+// markers decode to nothing (no duration), so each summary comes out as a
+// Night of its own, and one without light sleep or REM is marked `partial`
+// so that nothing is sent to the Suunto cloud with zeros where the watch
+// measured nothing.
+//
 // Qt-free, same discipline as the rest of src/ble.
 namespace SleepTimeline {
 
@@ -86,6 +98,11 @@ struct Night
     int hrvSampleCount = -1;
     int qualityPercent = -1;
     bool isNap = false;
+
+    // True for a segment from the Suunto 9 Baro's file layout: no light/REM
+    // split, no stages, no HRV, no sleep id. Such a row is kept for the
+    // phone's own use but is not a candidate for the Suunto cloud.
+    bool partial = false;
 
     std::vector<StageSample> stages;
 

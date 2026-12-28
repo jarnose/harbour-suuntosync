@@ -33,6 +33,22 @@ QString naive(int64_t utcMs, int offsetMin)
     return QString::fromStdString(Iso8601::formatLocal(utcMs, offsetMin).substr(0, 19));
 }
 
+// The same with a "Z": 0.21 refuses an instant that carries no offset
+// (the *_gmt fields), and takes the *_local ones as wall-clock readings.
+QString utc(int64_t utcMs) { return naive(utcMs, 0) + QLatin1Char('Z'); }
+
+QString stageName(int type)
+{
+    // The numbers are Garmin's activity levels, which 0.20 took; 0.21 takes
+    // the names.
+    switch (type) {
+    case 0: return QStringLiteral("deep");
+    case 1: return QStringLiteral("light");
+    case 2: return QStringLiteral("rem");
+    default: return QStringLiteral("awake");
+    }
+}
+
 QString date(const std::string &d) { return QString::fromStdString(d); }
 
 // The phone's own zone at that instant. The store keeps instants, not the
@@ -184,14 +200,23 @@ void EndurainHealthSender::listEndurain(const QString &path, int page, int step)
             finish(tr("could not read Endurain's health records: %1").arg(error));
             return;
         }
-        const QJsonArray records = doc.object().value(QStringLiteral("records")).toArray();
+        // A page is {items, total, page, num_records, next} on 0.21; 0.20
+        // called the list "records". Each record carries its id and version,
+        // which is what a change to it needs.
+        const QJsonArray records = doc.object().value(QStringLiteral("items")).toArray();
         for (const QJsonValue &v : records) {
             const QJsonObject r = v.toObject();
             const QString d = r.value(QStringLiteral("date")).toString().left(10);
-            if (step == 0)
-                m_haveSleep[d] = r.value(QStringLiteral("total_sleep_seconds")).toInt(-1);
-            else
-                m_haveSteps[d] = r.value(QStringLiteral("steps")).toInt(-1);
+            Have h;
+            h.id = r.value(QStringLiteral("id")).toString();
+            h.version = r.value(QStringLiteral("version")).toInt(1);
+            if (step == 0) {
+                h.value = r.value(QStringLiteral("total_sleep_seconds")).toInt(-1);
+                m_haveSleep[d] = h;
+            } else {
+                h.value = r.value(QStringLiteral("steps")).toInt(-1);
+                m_haveSteps[d] = h;
+            }
         }
         if (records.size() >= kPageSize) {
             listEndurain(path, page + 1, step);
@@ -208,8 +233,8 @@ QJsonObject EndurainHealthSender::sleepBody(const Health::SleepDay &d)
 {
     QJsonObject o;
     o.insert(QStringLiteral("date"), date(d.date));
-    o.insert(QStringLiteral("sleep_start_time_gmt"), naive(d.startMs, 0));
-    o.insert(QStringLiteral("sleep_end_time_gmt"), naive(d.endMs, 0));
+    o.insert(QStringLiteral("sleep_start_time_gmt"), utc(d.startMs));
+    o.insert(QStringLiteral("sleep_end_time_gmt"), utc(d.endMs));
     o.insert(QStringLiteral("sleep_start_time_local"), naive(d.startMs, d.offsetMin));
     o.insert(QStringLiteral("sleep_end_time_local"), naive(d.endMs, d.offsetMin));
     o.insert(QStringLiteral("total_sleep_seconds"), d.totalSeconds);
@@ -226,15 +251,15 @@ QJsonObject EndurainHealthSender::sleepBody(const Health::SleepDay &d)
     if (d.restingHr > 0)
         o.insert(QStringLiteral("resting_heart_rate"), d.restingHr);
     if (d.highestSpo2 > 0)
-        o.insert(QStringLiteral("highest_spo2"), d.highestSpo2);
+        o.insert(QStringLiteral("highest_spo2_percent"), d.highestSpo2);
     o.insert(QStringLiteral("awake_count"), d.awakeCount);
     if (!d.stages.empty()) {
         QJsonArray stages;
         for (const Health::StageOut &s : d.stages) {
             QJsonObject so;
-            so.insert(QStringLiteral("stage_type"), s.type);
-            so.insert(QStringLiteral("start_time_gmt"), naive(s.startMs, 0));
-            so.insert(QStringLiteral("end_time_gmt"), naive(s.endMs, 0));
+            so.insert(QStringLiteral("stage_type"), stageName(s.type));
+            so.insert(QStringLiteral("start_time_gmt"), utc(s.startMs));
+            so.insert(QStringLiteral("end_time_gmt"), utc(s.endMs));
             so.insert(QStringLiteral("duration_seconds"), s.seconds);
             stages.append(so);
         }
@@ -250,18 +275,22 @@ void EndurainHealthSender::buildJobs()
     for (const Health::SleepDay &d : m_sleepDays) {
         const QString key = date(d.date);
         auto have = m_haveSleep.find(key);
-        if (have != m_haveSleep.end() && qAbs(have->second - d.totalSeconds) <= 1)
+        if (have != m_haveSleep.end() && qAbs(have->second.value - d.totalSeconds) <= 1)
             continue;
         Job j;
         j.path = QStringLiteral("/health/sleep");
         j.date = key;
         j.body = sleepBody(d);
+        if (have != m_haveSleep.end()) {
+            j.id = have->second.id;
+            j.version = have->second.version;
+        }
         m_jobs.append(j);
     }
     for (const auto &kv : m_steps.days()) {
         const QString key = date(kv.first);
         auto have = m_haveSteps.find(key);
-        if (have != m_haveSteps.end() && have->second == int(kv.second))
+        if (have != m_haveSteps.end() && have->second.value == int(kv.second))
             continue;
         Job j;
         j.path = QStringLiteral("/health/steps");
@@ -270,6 +299,10 @@ void EndurainHealthSender::buildJobs()
         b.insert(QStringLiteral("date"), key);
         b.insert(QStringLiteral("steps"), int(kv.second));
         j.body = b;
+        if (have != m_haveSteps.end()) {
+            j.id = have->second.id;
+            j.version = have->second.version;
+        }
         m_jobs.append(j);
     }
     qWarning().noquote() << QStringLiteral("endurain health: phone has %1 nights and %2 step days "
@@ -305,8 +338,7 @@ void EndurainHealthSender::wait429(std::function<void()> resume)
 void EndurainHealthSender::send(int attempt)
 {
     const Job j = m_jobs.first();
-    m_client->postJson(j.path, j.body, [this, attempt, j](int status, const QJsonDocument &,
-                                                           const QString &error) {
+    const auto done = [this, attempt, j](int status, const QJsonDocument &, const QString &error) {
         if (status == 429) {
             wait429([this, attempt]() { send(attempt); });
             return;
@@ -335,5 +367,9 @@ void EndurainHealthSender::send(int attempt)
         }
         m_jobs.removeFirst();
         QTimer::singleShot(kGapMs, this, [this]() { next(); });
-    });
+    };
+    if (j.id.isEmpty())
+        m_client->postJson(j.path, j.body, done);
+    else
+        m_client->patchJson(j.path + QLatin1Char('/') + j.id, j.body, j.version, done);
 }

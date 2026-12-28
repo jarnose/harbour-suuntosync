@@ -428,7 +428,7 @@ void EndurainAccount::pollJob(const QVector<QString> &keys, int index, int sent,
         }
         const QJsonObject o = doc.object();
         const QString state = o.value(QStringLiteral("status")).toString();
-        // "completed" on the released 0.20.x, "succeeded" on later servers.
+        // "completed" on the 0.20.x servers, "succeeded" on 0.21 and later.
         if (state == QLatin1String("completed") || state == QLatin1String("succeeded")) {
             const QJsonArray ids = o.value(QStringLiteral("activity_ids")).toArray();
             m_store->markEndurain(key, QStringLiteral("sent"),
@@ -438,7 +438,10 @@ void EndurainAccount::pollJob(const QVector<QString> &keys, int index, int sent,
             return;
         }
         if (state == QLatin1String("failed")) {
-            QString why = o.value(QStringLiteral("error")).toString();
+            // 0.21 names the reason in "error_code"; 0.20 had "error".
+            QString why = o.value(QStringLiteral("error_code")).toString();
+            if (why.isEmpty())
+                why = o.value(QStringLiteral("error")).toString();
             if (why.isEmpty())
                 why = o.value(QStringLiteral("detail")).toString();
             if (why.isEmpty())

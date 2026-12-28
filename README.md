@@ -270,7 +270,9 @@ Confirmed on real hardware, not just in tests:
 - **Accounts, and what "Sync everything" reaches.** Settings has two pages
   under it: *Accounts* and *Watch settings*. Accounts holds the Suunto sign-in
   and an Endurain server sign-in (PKCE, as Endurain's own mobile app does it,
-  against the released 0.20 API). Each account has two switches, one for
+  against the **0.21** API: the PKCE challenge is a form field of the login,
+  the refresh token travels in a JSON body, tokens are collected at
+  `/auth/sessions/{id}/tokens`, and a 0.20 server will not accept any of it). Each account has two switches, one for
   **workouts** and one for **health data**: with a switch on, "Sync
   everything" and the cover button send that kind of data to that account,
   and every watch sync (workouts) or health sync (health data) sends what is
@@ -286,12 +288,15 @@ Confirmed on real hardware, not just in tests:
   sleep and steps records (`POST /health/sleep`, `/health/steps`), built from
   the phone's own store the way harbour-endurain builds them from the Suunto
   cloud: one record per night (stages, time in each, heart rate, SpO2, naps)
-  and one per day (steps). Endurain files a record by its date and a post
-  replaces the one for that date, so there is no ledger: the server is asked
-  what it holds and only nights and days that differ are written. The
+  and one per day (steps). Endurain files a record by its date, so there is
+  no ledger: the server is asked what it holds, a night or day that is new is
+  posted and one that differs is changed with a PATCH under its version
+  (0.21 answers a second POST for a date with 409). The
   automatic path covers the last 14 days; a button sends everything stored.
   Recovery balance, stress and HRV have no place in Endurain and are not
-  sent. Not verified against a live Endurain server from this app.
+  sent. The sign-in and the 0.21 request shapes were checked against a live
+  0.21.2 server with made-up credentials; a full sign-in and a write are
+  not verified from this app yet.
 - **Workouts from the Suunto cloud**, with route, training metrics, sample
   data and laps — automatic and manual ones, which the cloud keeps as two
   parallel partitions of the same workout rather than one sequence, so they

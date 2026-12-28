@@ -1,5 +1,6 @@
 #include "endurainclient.h"
 
+#include <QBuffer>
 #include <QCryptographicHash>
 #include <QFile>
 #include <QHttpMultiPart>
@@ -75,6 +76,7 @@ void EndurainClient::clearSession()
     m_accessExpiry = QDateTime();
     m_refreshToken.clear();
     m_pendingUser.clear();
+    m_mfaChallenge.clear();
     m_verifier.clear();
 }
 
@@ -194,9 +196,16 @@ void EndurainClient::refreshAccess(std::function<void(bool, const QString &)> do
     m_refreshing = true;
 
     // The refresh token is the credential here, not the access token.
+    // **Since Endurain 0.21 a mobile client sends the refresh token in the
+    // JSON body (RFC 6749 section 6), never in the Authorization header.** The
+    // header form is what the 0.20 server took, and the 0.21 server answers it
+    // with "the session has ended" - which signed this app out on every server
+    // that was upgraded.
     QNetworkRequest req = request(QStringLiteral("/auth/refresh"), QUrlQuery(), false);
-    req.setRawHeader("Authorization", "Bearer " + m_refreshToken.toUtf8());
-    QNetworkReply *reply = m_nam->post(req, QByteArray());
+    req.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
+    QJsonObject refreshBody;
+    refreshBody.insert(QStringLiteral("refresh_token"), m_refreshToken);
+    QNetworkReply *reply = m_nam->post(req, QJsonDocument(refreshBody).toJson(QJsonDocument::Compact));
 
     QPointer<EndurainClient> self(this);
     watch(reply, kTimeoutMs, [self](int status, const QJsonDocument &doc, const QString &error) {
@@ -272,18 +281,21 @@ void EndurainClient::postPlain(const QString &path, const QUrlQuery &query, cons
 void EndurainClient::login(const QString &username, const QString &password, LoginReply cb)
 {
     m_pendingUser = username;
+    m_mfaChallenge.clear();
     m_verifier = makeVerifier();
 
-    QUrlQuery q;
-    q.addQueryItem(QStringLiteral("code_challenge"), challengeOf(m_verifier));
-    q.addQueryItem(QStringLiteral("code_challenge_method"), QStringLiteral("S256"));
-
+    // **The PKCE challenge is a form field, not a query parameter** (Endurain
+    // 0.21: "body.code_challenge: Required from a mobile client"). The query
+    // form is what 0.20 took, and 0.21 refuses it with 422 "The request could
+    // not be validated".
     const QByteArray body = formField(QStringLiteral("grant_type"), QStringLiteral("password")) + '&'
             + formField(QStringLiteral("username"), username) + '&'
-            + formField(QStringLiteral("password"), password);
+            + formField(QStringLiteral("password"), password) + '&'
+            + formField(QStringLiteral("code_challenge"), challengeOf(m_verifier)) + '&'
+            + formField(QStringLiteral("code_challenge_method"), QStringLiteral("S256"));
 
     QPointer<EndurainClient> self(this);
-    postPlain(QStringLiteral("/auth/login"), q, body,
+    postPlain(QStringLiteral("/auth/login"), QUrlQuery(), body,
               "application/x-www-form-urlencoded",
               [self, cb](int status, const QJsonDocument &doc, const QString &error) {
         if (self)
@@ -293,20 +305,18 @@ void EndurainClient::login(const QString &username, const QString &password, Log
 
 void EndurainClient::verifyMfa(const QString &code, LoginReply cb)
 {
-    if (m_pendingUser.isEmpty() || m_verifier.isEmpty()) {
+    if (m_mfaChallenge.isEmpty() || m_verifier.isEmpty()) {
         cb(LoginFailed, tr("The sign-in was not started"));
         return;
     }
-    QUrlQuery q;
-    q.addQueryItem(QStringLiteral("code_challenge"), challengeOf(m_verifier));
-    q.addQueryItem(QStringLiteral("code_challenge_method"), QStringLiteral("S256"));
-
+    // The challenge the password step returned names this login; the PKCE
+    // values were recorded with it and are not sent again.
     QJsonObject o;
-    o.insert(QStringLiteral("username"), m_pendingUser);
+    o.insert(QStringLiteral("mfa_challenge"), m_mfaChallenge);
     o.insert(QStringLiteral("mfa_code"), code.trimmed());
 
     QPointer<EndurainClient> self(this);
-    postPlain(QStringLiteral("/auth/mfa/verify"), q, QJsonDocument(o).toJson(QJsonDocument::Compact),
+    postPlain(QStringLiteral("/auth/mfa/verify"), QUrlQuery(), QJsonDocument(o).toJson(QJsonDocument::Compact),
               "application/json",
               [self, cb](int status, const QJsonDocument &doc, const QString &error) {
         if (self)
@@ -320,19 +330,31 @@ void EndurainClient::finishLogin(int status, const QJsonDocument &doc, const QSt
 {
     if (status != 200) {
         // 401 wrong password / code, 403 a locked or unapproved account,
-        // 429 too many attempts, 422 a malformed request.
-        const bool refused = status == 401 || status == 403 || status == 422 || status == 429;
+        // 429 too many attempts, 422 a malformed request, 400 a wrong MFA code
+        // on a challenge that is still live.
+        const bool refused = status == 400 || status == 401 || status == 403 || status == 422
+                || status == 429;
         cb(refused ? LoginRejected : LoginFailed, error);
         return;
     }
+    // Every answer says what comes next (Endurain 0.21): "exchange" a session
+    // for tokens, "mfa" for a second factor, "tokens" when it is done.
     const QJsonObject o = doc.object();
+    const QString next = o.value(QStringLiteral("next_step")).toString();
     const QString session = o.value(QStringLiteral("session_id")).toString();
-    if (!session.isEmpty()) {
+    if (next == QLatin1String("mfa")) {
+        m_mfaChallenge = o.value(QStringLiteral("mfa_challenge")).toString();
+        if (!m_mfaChallenge.isEmpty()) {
+            cb(LoginMfaRequired, QString());
+            return;
+        }
+    }
+    if ((next == QLatin1String("exchange") || next.isEmpty()) && !session.isEmpty()) {
         exchange(session, cb);
         return;
     }
-    if (o.value(QStringLiteral("mfa_required")).toBool()) {
-        cb(LoginMfaRequired, QString());
+    if (next == QLatin1String("password_change")) {
+        cb(LoginRejected, tr("The server wants the password changed first - do that in the browser, then sign in here"));
         return;
     }
     cb(LoginFailed, tr("The server's answer was not understood"));
@@ -343,7 +365,7 @@ void EndurainClient::exchange(const QString &sessionId, LoginReply cb)
     QJsonObject o;
     o.insert(QStringLiteral("code_verifier"), m_verifier);
     QPointer<EndurainClient> self(this);
-    postPlain(QStringLiteral("/public/idp/session/%1/tokens").arg(sessionId), QUrlQuery(),
+    postPlain(QStringLiteral("/auth/sessions/%1/tokens").arg(sessionId), QUrlQuery(),
               QJsonDocument(o).toJson(QJsonDocument::Compact), "application/json",
               [self, cb](int status, const QJsonDocument &doc, const QString &error) {
         if (!self)
@@ -355,6 +377,7 @@ void EndurainClient::exchange(const QString &sessionId, LoginReply cb)
             return;
         }
         self->m_pendingUser.clear();
+        self->m_mfaChallenge.clear();
         self->m_verifier.clear();
         self->applyTokens(t);
         cb(LoginOk, QString());
@@ -365,9 +388,12 @@ void EndurainClient::logoutRemote()
 {
     if (m_baseUrl.isEmpty() || m_refreshToken.isEmpty())
         return;
+    // The refresh token goes in the JSON body (RFC 7009), as for a refresh.
     QNetworkRequest req = request(QStringLiteral("/auth/logout"), QUrlQuery(), false);
-    req.setRawHeader("Authorization", "Bearer " + m_refreshToken.toUtf8());
-    QNetworkReply *reply = m_nam->post(req, QByteArray());
+    req.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
+    QJsonObject logoutBody;
+    logoutBody.insert(QStringLiteral("refresh_token"), m_refreshToken);
+    QNetworkReply *reply = m_nam->post(req, QJsonDocument(logoutBody).toJson(QJsonDocument::Compact));
     // Nobody waits for the answer; the session is forgotten here either way.
     connect(reply, &QNetworkReply::finished, reply, &QObject::deleteLater);
     QTimer::singleShot(10000, reply, &QNetworkReply::abort);
@@ -382,7 +408,7 @@ void EndurainClient::profile(Reply cb)
 
 void EndurainClient::job(const QString &jobId, Reply cb)
 {
-    get(QStringLiteral("/activities/ingestion-jobs/%1").arg(jobId), QUrlQuery(), kTimeoutMs, cb);
+    get(QStringLiteral("/jobs/%1").arg(jobId), QUrlQuery(), kTimeoutMs, cb);
 }
 
 
@@ -416,6 +442,45 @@ void EndurainClient::postJson(const QString &path, const QJsonObject &body, Repl
             if (status == 401 && !retried && self->hasSession()) {
                 self->m_accessToken.clear();
                 self->postJson(path, body, cb, true);
+                return;
+            }
+            cb(status, doc, error);
+        });
+    });
+}
+
+void EndurainClient::patchJson(const QString &path, const QJsonObject &body, int version,
+                               Reply cb, bool retried)
+{
+    if (m_baseUrl.isEmpty()) {
+        cb(0, QJsonDocument(), tr("No server address set"));
+        return;
+    }
+    QPointer<EndurainClient> self(this);
+    withAccess([=](bool ok, const QString &why) {
+        if (!self)
+            return;
+        if (!ok) {
+            cb(self->m_refreshToken.isEmpty() ? 401 : 0, QJsonDocument(), why);
+            return;
+        }
+        QNetworkRequest req = self->request(path, QUrlQuery(), true);
+        req.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
+        // A strong ETag is the version in quotes.
+        req.setRawHeader("If-Match", "\"" + QByteArray::number(version) + "\"");
+        // Qt 5.6 takes the body of a custom verb as a device.
+        QBuffer *data = new QBuffer(self.data());
+        data->setData(QJsonDocument(body).toJson(QJsonDocument::Compact));
+        data->open(QIODevice::ReadOnly);
+        QNetworkReply *reply = self->m_nam->sendCustomRequest(req, "PATCH", data);
+        data->setParent(reply);
+        self->watch(reply, kTimeoutMs, [=](int status, const QJsonDocument &doc, const QString &error) {
+            if (!self)
+                return;
+            // An access token that died early: renew once and ask again.
+            if (status == 401 && !retried && self->hasSession()) {
+                self->m_accessToken.clear();
+                self->patchJson(path, body, version, cb, true);
                 return;
             }
             cb(status, doc, error);

@@ -95,13 +95,18 @@ public:
     // A 401 is answered by one renewal of the access token and one more try.
     void uploadBytes(const QByteArray &data, const QString &ext, const QString &idempotencyKey,
                      Reply cb, bool retried = false);
-    // GET /activities/ingestion-jobs/{id}: where an upload's import is.
+    // GET /jobs/{id}: where an upload's import is.
     void job(const QString &jobId, Reply cb);
     // Authenticated JSON calls for the pieces that have no method of their
     // own (the health records): a GET with a query, and a POST of an object.
     // Both answer a 401 with one renewal of the access token and one more try.
     void getJson(const QString &path, const QUrlQuery &query, Reply cb);
     void postJson(const QString &path, const QJsonObject &body, Reply cb, bool retried = false);
+    // PATCH, which is how 0.21 changes a record that exists. `version` goes in
+    // If-Match as the record's ETag; the server answers 412 when the record
+    // has changed since it was listed.
+    void patchJson(const QString &path, const QJsonObject &body, int version, Reply cb,
+                   bool retried = false);
 
 signals:
     // The server refused the refresh token: the session is over.
@@ -141,5 +146,6 @@ private:
 
     // Between the password and the MFA code.
     QString m_pendingUser;
+    QString m_mfaChallenge;
     QString m_verifier;
 };

@@ -109,6 +109,52 @@ Page {
                 onClicked: AppController.autoUploadSuuntoHealth = !AppController.autoUploadSuuntoHealth
             }
 
+            TextSwitch {
+                text: qsTr("Mark workouts as synced on the watch")
+                description: qsTr("After a workout has been sent to the Suunto cloud, tells "
+                                  + "the watch it is synced, as the official Suunto app does. "
+                                  + "Without it, the official app sends the same workouts to "
+                                  + "the cloud again. Needs the watch in reach; the marks wait "
+                                  + "until it is.")
+                enabled: AppController.cloudSignedIn
+                checked: AppController.markSyncedOnWatch
+                onClicked: AppController.markSyncedOnWatch = !AppController.markSyncedOnWatch
+            }
+
+            Label {
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * x
+                visible: AppController.markSyncedOnWatch
+                wrapMode: Text.Wrap
+                color: Theme.secondaryColor
+                font.pixelSize: Theme.fontSizeExtraSmall
+                text: AppController.watchMarkBusy
+                      ? qsTr("Marking on the watch…")
+                      : (AppController.pendingWatchMarks > 0
+                         ? qsTr("%1 workouts are waiting to be marked on the watch.")
+                               .arg(AppController.pendingWatchMarks)
+                         : qsTr("Nothing is waiting to be marked on the watch."))
+            }
+
+            Button {
+                x: Theme.horizontalPageMargin
+                visible: AppController.markSyncedOnWatch
+                enabled: !AppController.watchMarkBusy && !AppController.wifiBusy
+                         && AppController.pendingWatchMarks > 0
+                text: qsTr("Mark them on the watch now")
+                onClicked: AppController.flushWatchMarks()
+            }
+
+            Button {
+                x: Theme.horizontalPageMargin
+                visible: AppController.markSyncedOnWatch
+                enabled: !AppController.watchMarkBusy && !AppController.wifiBusy
+                // The workouts sent before the switch was on: a separate,
+                // deliberate action, like the older-workouts button below.
+                text: qsTr("Mark the workouts already sent too")
+                onClicked: AppController.markUploadedWorkoutsOnWatch()
+            }
+
             Label {
                 x: Theme.horizontalPageMargin
                 width: parent.width - 2 * x

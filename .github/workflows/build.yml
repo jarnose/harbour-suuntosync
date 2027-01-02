@@ -7,6 +7,18 @@ on:
   pull_request:
   workflow_dispatch:
 
+# The default for every job: read the repository, nothing else. The one job
+# that publishes a release asks for contents: write itself.
+permissions:
+  contents: read
+
+# Every third-party action and the SDK image below are pinned to a commit or
+# a digest rather than a moving tag or branch. The release job builds the
+# packages users install - unsigned, one of them setgid - so an upstream
+# that changed underneath this workflow would change what ships. Bump them
+# deliberately: `git ls-remote https://github.com/<owner>/<repo> <tag>` for
+# an action, the registry's Docker-Content-Digest header for the image.
+
 jobs:
   # The Qt-free decoders compile and run with plain g++ on any machine,
   # which is the whole reason they are Qt-free. Only the ones that need no
@@ -18,7 +30,7 @@ jobs:
   tests:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Install zlib
         run: sudo apt-get update && sudo apt-get install -y zlib1g-dev
@@ -97,7 +109,7 @@ jobs:
         # the older devices and is built blind.
         arch: [aarch64, armv7hl]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       # **The daemon is built first, and the order matters.** The
       # application embeds the daemon's RPM so it can offer to install it
@@ -121,9 +133,12 @@ jobs:
         run: |
           mkdir -p RPMS
           sudo chmod a+w RPMS
+          # --privileged stays: mb2 builds an armv7hl package on an x86 runner
+          # and this has not been tried without it. It is a throwaway
+          # container on a runner whose token can now only read.
           docker run --rm --privileged \
             -v "$PWD:/workspace" \
-            coderus/sailfishos-platform-sdk:5.1.0.11 \
+            coderus/sailfishos-platform-sdk:5.1.0.11@sha256:31ba115546972af3630f4690acc204a4e09701358ae39be1883ca70e0eadda86 \
             /bin/bash -euxc '
               mkdir -p /home/deploy/build && cd /home/deploy/build
               cp -r /workspace/* .
@@ -147,7 +162,7 @@ jobs:
           ls -l daemon/embed/
 
       - name: Build the RPM
-        uses: coderus/github-sfos-build@sfos5
+        uses: coderus/github-sfos-build@67702884a1b192d1dfdb2fc5ec6e908e9e274855 # sfos5 branch
         with:
           release: 5.1.0.11
           arch: ${{ matrix.arch }}
@@ -182,7 +197,7 @@ jobs:
           print('embedded %s, rpm v%d.%d, archnum %d' % (name, major, minor, arch))
           PY
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: rpm-${{ matrix.arch }}
           path: RPMS/*.rpm
@@ -195,13 +210,13 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: rpm-*
           merge-multiple: true
           path: rpms
 
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           files: rpms/*.rpm
           # Unsigned builds off a CI runner, not Store packages - say so

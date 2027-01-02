@@ -2,6 +2,7 @@
 // src/notify/notifierdaemon.h and docs/notifications.md.
 
 #include "notify/filelogger.h"
+#include "notify/logredact.h"
 #include "notify/notifierdaemon.h"
 #include "notify/privilege.h"
 
@@ -47,6 +48,8 @@ int main(int argc, char *argv[])
             databasePath = arguments.at(++i);
         } else if (argument == QStringLiteral("--log") && i + 1 < arguments.size()) {
             logPath = arguments.at(++i);
+        } else if (argument == QStringLiteral("--log-content")) {
+            LogRedact::contentEnabled() = true;
         } else if (argument == QStringLiteral("--no-log")) {
             logPath = QStringLiteral("-");
         } else if (argument == QStringLiteral("--read") && i + 1 < arguments.size()) {
@@ -60,7 +63,7 @@ int main(int argc, char *argv[])
         } else {
             qCritical().noquote()
                     << QStringLiteral("usage: %1 [--dry-run] [--database <file>] "
-                                       "[--log <file>|--no-log]\n"
+                                       "[--log <file>|--no-log] [--log-content]\n"
                                        "       %1 --read <watch resource path>\n"
                                        "       %1 --write-enum <watch resource path> <0-255> [wire type, default 3]")
                                .arg(arguments.value(0));
@@ -75,6 +78,10 @@ int main(int argc, char *argv[])
         logPath = FileLogger::defaultPath();
     if (logPath != QStringLiteral("-") && !FileLogger::install(logPath))
         qWarning().noquote() << QStringLiteral("could not open %1 for logging").arg(logPath);
+
+    if (LogRedact::contentEnabled()) {
+        qWarning() << "--log-content: notification and call text is being written to the log";
+    }
 
     if (databasePath.isEmpty()) {
         const QString dir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);

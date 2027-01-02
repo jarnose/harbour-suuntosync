@@ -19,6 +19,8 @@ namespace {
 // quiet daemon and the whole of a noisy incident.
 const qint64 kMaxBytes = 256 * 1024;
 
+const QFile::Permissions kOwnerOnly = QFile::ReadOwner | QFile::WriteOwner;
+
 QMutex g_mutex;
 QString g_path;
 QtMessageHandler g_previous = nullptr;
@@ -56,9 +58,14 @@ void handler(QtMsgType type, const QMessageLogContext &context, const QString &m
 
     QMutexLocker locker(&g_mutex);
     rotateIfNeeded();
+    // A rotation leaves no file behind, so the next message creates one, and
+    // a created file gets the process's umask - group-readable here.
+    const bool created = !QFile::exists(g_path);
     QFile file(g_path);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Append | QIODevice::Text))
         return;
+    if (created)
+        file.setPermissions(kOwnerOnly);
     QTextStream out(&file);
     out.setCodec("UTF-8");
     out << QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd HH:mm:ss"))
@@ -80,7 +87,12 @@ bool install(const QString &path)
     QFile probe(path);
     if (!probe.open(QIODevice::WriteOnly | QIODevice::Append))
         return false;
+    // Whatever the mode it was created with on an earlier run, and the
+    // rotated generation beside it: this file holds a record of the phone's
+    // activity, and nothing but its owner has a reason to read it.
+    probe.setPermissions(kOwnerOnly);
     probe.close();
+    QFile::setPermissions(path + QStringLiteral(".1"), kOwnerOnly);
 
     g_path = path;
     g_previous = qInstallMessageHandler(handler);

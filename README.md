@@ -648,6 +648,12 @@ a preference: journald on this device runs with `Storage=volatile` and
 enough log traffic that its window is seconds wide, so there is nowhere else
 for a background process to leave a trail.
 
+It records *that* a notification or call arrived and how large it was, not
+its text or the caller's number; `--log-content` turns the text on for
+debugging. The file is readable by its owner only. If you ran an older
+version, delete the old `suuntosync-notifyd.log` and `.log.1`: they contain
+the text of your messages.
+
 Most golden-vector tests need fixtures that are **not** in this repository —
 they are real captures containing GPS tracks and sleep data. See
 `tests/README.md`. CI runs the seventeen suites that need none; the rest run on the

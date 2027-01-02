@@ -1,4 +1,5 @@
 #include "callmonitor.h"
+#include "logredact.h"
 
 #include <QDBusConnection>
 #include <QDBusMessage>
@@ -184,6 +185,6 @@ void CallMonitor::onLineIdReady()
     m_ringing.insert(path);
     qInfo().noquote() << QStringLiteral("incoming call on %1 from %2")
                                  .arg(path, lineId.isEmpty() ? QStringLiteral("(withheld)")
-                                                              : lineId);
+                                                              : LogRedact::number(lineId));
     emit incomingCall(path, lineId);
 }

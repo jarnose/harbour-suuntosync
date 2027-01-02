@@ -1,4 +1,5 @@
 #include "notifierdaemon.h"
+#include "logredact.h"
 
 #include <QDBusConnection>
 #include <QDBusInterface>
@@ -357,8 +358,8 @@ void NotifierDaemon::onPosted(const PhoneNotification &notification)
                                               ? QStringLiteral("(none)")
                                               : notification.category)
                                  .arg(pending.add.categoryId)
-                                 .arg(QString::fromStdString(pending.add.title),
-                                       QString::fromStdString(pending.add.message));
+                                 .arg(LogRedact::text(pending.add.title),
+                                       LogRedact::text(pending.add.message));
     if (m_dryRun)
         return;
 
@@ -394,7 +395,7 @@ void NotifierDaemon::onIncomingCall(const QString &callPath, const QString &line
             static_cast<uint32_t>(QDateTime::currentMSecsSinceEpoch() / 1000));
 
     qInfo().noquote() << QStringLiteral("incoming call -> ancs 1: %1 / %2")
-                                 .arg(QString::fromStdString(notification.title),
+                                 .arg(LogRedact::text(notification.title),
                                        QString::fromStdString(notification.message));
     if (m_dryRun)
         return;

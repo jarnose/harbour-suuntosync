@@ -1022,6 +1022,19 @@ So the daemon keeps its own log:
 rotated once at 256 kB, and still written to stderr as well so running it by
 hand is unchanged. `--log <file>` moves it and `--no-log` turns it off.
 
+**The log says that a notification happened, not what it said.** It used to
+carry every sender, subject, body, caller name and number in full, which is a
+searchable record of a person's private messages kept on the phone for a
+debugging convenience - and the docs in this repository were written from such
+a log, which is how a contact's name and a private message ended up in a
+public history that had to be rewritten. Title and text now appear as their
+length (`<12 chars>`), a caller's number as a digit count. `--log-content`
+puts the text back, for watching what the router does with one particular
+message, and the daemon warns at start-up when it is on. The file is created
+owner-only (`0600`), as is its rotated `.1`. A log written by an older
+version still holds the text: delete `suuntosync-notifyd.log` and `.log.1`
+once after updating.
+
 ### A packaging bug worth the two minutes it cost
 
 `%post` ran `systemctl-user enable --now`, and `--now` does nothing to a

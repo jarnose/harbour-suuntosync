@@ -125,5 +125,11 @@ systemctl-user daemon-reload || :
 # notification on the session bus with its full content - every message,
 # every mail - so a list of names is not a meaningful increase in what it
 # could learn. See src/notify/contactlookup.h.
+#
+# The group is held only while it is used: main() steps down to the real gid
+# before it reads the command line or opens any file, and the contact lookup
+# raises it again for exactly the calls that need it (src/notify/privilege.h).
+# Without that, `--log` and `--database` would have let anyone who can run the
+# binary create and append to files as group privileged.
 %attr(2755,root,privileged) %{_bindir}/%{name}
 %{_userunitdir}/%{name}.service

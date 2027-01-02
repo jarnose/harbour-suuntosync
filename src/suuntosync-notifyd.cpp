@@ -3,8 +3,10 @@
 
 #include "notify/filelogger.h"
 #include "notify/notifierdaemon.h"
+#include "notify/privilege.h"
 
 #include <QCoreApplication>
+#include <cstdio>
 #include <QDebug>
 #include <QDir>
 #include <QStandardPaths>
@@ -12,6 +14,14 @@
 
 int main(int argc, char *argv[])
 {
+    // Before Qt, before the command line, before any file: the binary is
+    // setgid, and nothing it does with a path somebody chose may be done
+    // with that group. See notify/privilege.h.
+    if (!Privilege::dropToRealGroup()) {
+        std::fprintf(stderr, "could not drop the setgid group; refusing to run\n");
+        return 1;
+    }
+
     QCoreApplication app(argc, argv);
 
     // Exactly the application's own values, because the point is to read

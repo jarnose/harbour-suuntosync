@@ -1,4 +1,5 @@
 #include "contactlookup.h"
+#include "privilege.h"
 
 #include <QDebug>
 #include <QtContacts/QContact>
@@ -17,6 +18,11 @@ bool ContactLookup::open(QString *error)
 {
     if (m_manager)
         return true;
+
+    // The only place besides nameFor() that needs the setgid group; see
+    // privilege.h. The backend opens its database while it is constructed
+    // and again when it is asked something, so both are inside the scope.
+    Privilege::Raised privileged;
 
     // The default manager, which on Sailfish is qtcontacts-sqlite against the
     // privileged store. `mergePresenceChanges` off because nothing here cares
@@ -66,6 +72,7 @@ QString ContactLookup::nameFor(const QString &number)
     filter.setValue(number);
 
     QString name;
+    Privilege::Raised privileged;
     const QList<QContact> found = m_manager->contacts(filter);
     if (!found.isEmpty()) {
         name = found.first()

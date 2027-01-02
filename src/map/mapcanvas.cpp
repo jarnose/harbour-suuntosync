@@ -5,6 +5,7 @@
 #include <QFont>
 #include <QFontMetricsF>
 #include <QNetworkAccessManager>
+#include "../network/boundednam.h"
 #include <QNetworkDiskCache>
 #include <QNetworkReply>
 #include <QNetworkRequest>
@@ -121,7 +122,7 @@ bool isWaterClass(const std::string &value)
 MapCanvas::MapCanvas(QQuickItem *parent)
     : QQuickPaintedItem(parent)
     , m_source(new MapTileSource(this))
-    , m_network(new QNetworkAccessManager(this))
+    , m_network(new BoundedNetworkAccessManager(NetworkLimits::kTileResponseBytes, this))
 {
     setRenderTarget(QQuickPaintedItem::FramebufferObject);
     setAntialiasing(true);

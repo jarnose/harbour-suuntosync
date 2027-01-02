@@ -103,6 +103,50 @@ void testTableRejectsWrappingLength()
     check(notOne.empty(), "a payload that is not a container yields an empty table");
 }
 
+// A heatshrink stream (window 7, lookahead 5 - the parameters the decoder is
+// built with) written bit by bit: one literal 'A', then `backrefs` copies of
+// "offset 1, length 32", each of which turns 13 bits into 32 bytes.
+std::vector<uint8_t> heatshrinkRepeat(size_t backrefs)
+{
+    std::vector<uint8_t> out;
+    uint32_t acc = 0;
+    int nbits = 0;
+    auto put = [&](uint32_t value, int bits) {
+        for (int i = bits - 1; i >= 0; --i) {
+            acc = (acc << 1) | ((value >> i) & 1u);
+            if (++nbits == 8) {
+                out.push_back(static_cast<uint8_t>(acc));
+                acc = 0;
+                nbits = 0;
+            }
+        }
+    };
+    put(1, 1);
+    put('A', 8);
+    for (size_t i = 0; i < backrefs; ++i) {
+        put(0, 1);   // back-reference
+        put(0, 7);   // offset 1
+        put(31, 5);  // length 32
+    }
+    if (nbits)
+        put(0, 8 - nbits);
+    return out;
+}
+
+void testDecompressionBombIsRefused()
+{
+    // Sanity first: the generator and the decoder agree on the format.
+    const std::vector<uint8_t> small = Sbem::heatshrinkDecompress(heatshrinkRepeat(2));
+    check(small.size() >= 65 && small[0] == 'A' && small[64] == 'A',
+          "a small repeat stream decodes to the bytes it describes");
+
+    // 2.2 million copies expand 3.4 MB into 70 MB, past the 64 MiB limit.
+    const std::vector<uint8_t> bomb = heatshrinkRepeat(2200000);
+    check(bomb.size() < 4 * 1024 * 1024, "the bomb itself is a few megabytes");
+    const std::vector<uint8_t> inflated = Sbem::heatshrinkDecompress(bomb);
+    check(inflated.empty(), "a stream that expands past the limit decodes to nothing");
+}
+
 } // namespace
 
 int main()
@@ -110,5 +154,6 @@ int main()
     testRangeFitsBoundaries();
     testContainerRejectsWrappingLength();
     testTableRejectsWrappingLength();
+    testDecompressionBombIsRefused();
     return checkSummary("sbembounds");
 }

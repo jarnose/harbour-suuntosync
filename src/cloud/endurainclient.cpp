@@ -5,6 +5,7 @@
 #include <QFile>
 #include <QHttpMultiPart>
 #include <QNetworkAccessManager>
+#include "../network/boundednam.h"
 #include <QNetworkReply>
 #include <QPointer>
 #include <QTimer>
@@ -44,7 +45,7 @@ QByteArray formField(const QString &key, const QString &value)
 
 EndurainClient::EndurainClient(QObject *parent)
     : QObject(parent)
-    , m_nam(new QNetworkAccessManager(this))
+    , m_nam(new BoundedNetworkAccessManager(NetworkLimits::kCloudResponseBytes, this))
 {
 }
 

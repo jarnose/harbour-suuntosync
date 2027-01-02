@@ -17,6 +17,12 @@ namespace {
 constexpr uint8_t kWindowSz2 = 7;
 constexpr uint8_t kLookaheadSz2 = 5;
 constexpr uint16_t kInputBufferSize = 256;
+// What a decompressed stream may grow to. A workout's largest resource is a
+// few megabytes; a stream that wants more than this is not one, and
+// heatshrink will happily expand a few kilobytes of crafted input into
+// gigabytes. Generous, because the cost of a wrong guess is a long ride that
+// will not decode.
+constexpr size_t kMaxDecompressedBytes = 64u * 1024u * 1024u;
 // Two container versions are known. A workout's /Data and /Summary are
 // SBEM0103; the sleep and activity timeline files the watch renders are
 // SBEM0102 (confirmed 2026-09-23, docs/watch-push-resources.md). The TLV
@@ -49,7 +55,8 @@ std::vector<uint8_t> heatshrinkDecompress(const std::vector<uint8_t> &compressed
     std::vector<uint8_t> out;
     uint8_t outbuf[kInputBufferSize];
 
-    auto drain = [&]() {
+    // False once the output is over the limit, which ends the whole decode.
+    auto drain = [&]() -> bool {
         HSD_poll_res pres;
         do {
             size_t polled = 0;
@@ -60,7 +67,10 @@ std::vector<uint8_t> heatshrinkDecompress(const std::vector<uint8_t> &compressed
             }
             if (polled)
                 out.insert(out.end(), outbuf, outbuf + polled);
+            if (out.size() > kMaxDecompressedBytes)
+                return false;
         } while (pres == HSDR_POLL_MORE);
+        return true;
     };
 
     size_t sunkTotal = 0;
@@ -73,12 +83,18 @@ std::vector<uint8_t> heatshrinkDecompress(const std::vector<uint8_t> &compressed
             throw std::runtime_error("heatshrink_decoder_sink failed");
         }
         sunkTotal += sunk;
-        drain();
+        if (!drain()) {
+            heatshrink_decoder_free(hsd);
+            return {};
+        }
     }
 
     HSD_finish_res fres = heatshrink_decoder_finish(hsd);
     while (fres == HSDR_FINISH_MORE) {
-        drain();
+        if (!drain()) {
+            heatshrink_decoder_free(hsd);
+            return {};
+        }
         fres = heatshrink_decoder_finish(hsd);
     }
 

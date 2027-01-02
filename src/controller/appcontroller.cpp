@@ -5813,7 +5813,15 @@ void AppController::importFitFile(const QString &path)
                                     .arg(QFileInfo(local).fileName(), file.errorString()));
         return;
     }
-    const QByteArray bytes = file.readAll();
+    // A workout is a few megabytes at most; a picked file that is many times
+    // that is not one, and readAll() would try to hold all of it at once.
+    constexpr qint64 kMaxFitBytes = 64 * 1024 * 1024;
+    if (file.size() > kMaxFitBytes) {
+        emit errorOccurred(tr("%1 is too large to be a workout file")
+                                    .arg(QFileInfo(local).fileName()));
+        return;
+    }
+    const QByteArray bytes = file.read(kMaxFitBytes);
     file.close();
 
     std::vector<uint8_t> raw(reinterpret_cast<const uint8_t *>(bytes.constData()),

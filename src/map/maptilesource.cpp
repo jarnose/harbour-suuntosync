@@ -5,6 +5,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QNetworkAccessManager>
+#include "../network/boundednam.h"
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QRegularExpression>
@@ -36,7 +37,7 @@ QString plainText(const QString &html)
 
 MapTileSource::MapTileSource(QObject *parent)
     : QObject(parent)
-    , m_network(new QNetworkAccessManager(this))
+    , m_network(new BoundedNetworkAccessManager(NetworkLimits::kTileResponseBytes, this))
 {
 }
 

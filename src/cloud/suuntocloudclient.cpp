@@ -5,6 +5,7 @@
 #include "iso8601.h"
 
 #include <QNetworkAccessManager>
+#include "../network/boundednam.h"
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QHttpMultiPart>
@@ -65,7 +66,7 @@ QString envelopeError(const QJsonObject &envelope)
 
 SuuntoCloudClient::SuuntoCloudClient(QObject *parent)
     : QObject(parent)
-    , m_network(new QNetworkAccessManager(this))
+    , m_network(new BoundedNetworkAccessManager(NetworkLimits::kCloudResponseBytes, this))
 {
 }
 

@@ -253,6 +253,13 @@ public:
     // watch was and whether the read-back agrees; `ok` is false when
     // nothing was written or the watch refused.
     //
+    // `wanted.utcTime` is ignored: the time written is the phone's at the
+    // moment the PUT is built, because a connect, a session and two reads
+    // come before it and a time taken earlier would put the watch that many
+    // seconds behind - and, compared with itself afterwards, report that the
+    // watch agrees. The before and after figures are likewise against the
+    // phone's clock at the moment each reply arrives.
+    //
     // The layout comes from a report on a Suunto 9 Baro and has not been
     // checked on a watch here; the read-first guard is what stands between
     // an unlike watch and a write.

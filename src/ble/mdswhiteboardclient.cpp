@@ -3,6 +3,7 @@
 #include "capabilities.h"
 #include "bluezmanagedobjects.h"
 
+#include <QDateTime>
 #include <QDBusConnection>
 #include <QDBusInterface>
 #include <QDBusUnixFileDescriptor>
@@ -1651,9 +1652,13 @@ void MdsWhiteboardClient::putSmallEnum(const QString &path, quint8 value,
 void MdsWhiteboardClient::setClock(const Mds::WatchClock &wanted, ClockCallback callback)
 {
     const QString path = QStringLiteral("/Settings/General/TimeZoneInfo");
+    // The phone's time, read at the moment it is needed. See the header for why
+    // `wanted.utcTime` is not used.
+    auto phoneNow = []() -> qint64 { return QDateTime::currentMSecsSinceEpoch() / 1000; };
     getRaw([path](uint16_t requestId) {
         return Mds::encodeGetRequest(requestId, path.toStdString());
-    }, [this, path, wanted, callback](bool ok, const Mds::Frame &ack, const QString &error) {
+    }, [this, path, wanted, callback, phoneNow](bool ok, const Mds::Frame &ack,
+                                                 const QString &error) {
         if (!ok) {
             callback(false, tr("GET %1 failed: %2").arg(path, error));
             return;
@@ -1670,8 +1675,8 @@ void MdsWhiteboardClient::setClock(const Mds::WatchClock &wanted, ClockCallback 
         const std::vector<uint8_t> ackBody(ack.body.begin(), ack.body.begin() + 6);
         getRaw([ackBody](uint16_t requestId) {
             return Mds::encodeParameterisedFetch(requestId, ackBody, {});
-        }, [this, path, ackBody, wanted, callback](bool fetchOk, const Mds::Frame &frame,
-                                                    const QString &fetchError) {
+        }, [this, path, ackBody, wanted, callback, phoneNow](bool fetchOk, const Mds::Frame &frame,
+                                                              const QString &fetchError) {
             if (!fetchOk) {
                 callback(false, tr("Reading %1 failed: %2").arg(path, fetchError));
                 return;
@@ -1682,19 +1687,20 @@ void MdsWhiteboardClient::setClock(const Mds::WatchClock &wanted, ClockCallback 
                                    "knows; nothing was written.").arg(path));
                 return;
             }
-            const qint64 ahead = static_cast<qint64>(before.utcTime)
-                    - static_cast<qint64>(wanted.utcTime);
+            const qint64 ahead = static_cast<qint64>(before.utcTime) - phoneNow();
             const QString beforeText = tr("Before: %1 s %2 the phone, zone %3, offset %4 min.")
                     .arg(ahead < 0 ? -ahead : ahead)
                     .arg(ahead < 0 ? tr("behind") : tr("ahead of"))
                     .arg(QString::fromStdString(before.tzName))
                     .arg(before.localOffsetMinutes());
 
-            getRaw([ackBody, wanted](uint16_t requestId) {
-                return Mds::encodeClockPut(requestId, ackBody, wanted);
-            }, [this, path, ackBody, wanted, callback, beforeText](bool putOk,
-                                                                    const Mds::Frame &putFrame,
-                                                                    const QString &putError) {
+            getRaw([ackBody, wanted, phoneNow](uint16_t requestId) {
+                // Built when the request is sent, not when it was asked for.
+                Mds::WatchClock now = wanted;
+                now.utcTime = static_cast<uint32_t>(phoneNow());
+                return Mds::encodeClockPut(requestId, ackBody, now);
+            }, [this, path, ackBody, wanted, callback, beforeText, phoneNow](
+                       bool putOk, const Mds::Frame &putFrame, const QString &putError) {
                 if (!putOk) {
                     callback(false, tr("PUT %1 failed: %2").arg(path, putError));
                     return;
@@ -1706,9 +1712,8 @@ void MdsWhiteboardClient::setClock(const Mds::WatchClock &wanted, ClockCallback 
                 }
                 getRaw([ackBody](uint16_t requestId) {
                     return Mds::encodeParameterisedFetch(requestId, ackBody, {});
-                }, [this, ackBody, wanted, callback, beforeText](bool againOk,
-                                                                  const Mds::Frame &again,
-                                                                  const QString &) {
+                }, [this, ackBody, wanted, callback, beforeText, phoneNow](
+                           bool againOk, const Mds::Frame &again, const QString &) {
                     // Let the handle go whatever came back; the official app
                     // does not, but this is a one-off and a leaked handle
                     // counts against the watch's limit.
@@ -1722,8 +1727,9 @@ void MdsWhiteboardClient::setClock(const Mds::WatchClock &wanted, ClockCallback 
                                                 .arg(beforeText));
                         return;
                     }
-                    const qint64 drift = static_cast<qint64>(after.utcTime)
-                            - static_cast<qint64>(wanted.utcTime);
+                    // Both read now: the watch's clock has been running since
+                    // the PUT, and so has the phone's.
+                    const qint64 drift = static_cast<qint64>(after.utcTime) - phoneNow();
                     const bool agrees = after.tzName == wanted.tzName
                             && after.utcOffsetMinutes == wanted.utcOffsetMinutes
                             && after.dstOffsetMinutes == wanted.dstOffsetMinutes

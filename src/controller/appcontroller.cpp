@@ -5358,7 +5358,8 @@ void AppController::setWatchClockFromPhone()
     }
 
     Mds::WatchClock wanted;
-    wanted.utcTime = static_cast<uint32_t>((now.toMSecsSinceEpoch() / 1000));
+    // utcTime is left out on purpose: the client writes the phone's time as
+    // it builds the PUT, after the connect, the session and two reads.
     wanted.utcOffsetMinutes = static_cast<int16_t>(standard / 60);
     wanted.dstOffsetMinutes = static_cast<int16_t>(summer / 60);
     wanted.dstActive = false;

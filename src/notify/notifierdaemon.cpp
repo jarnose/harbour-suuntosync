@@ -394,9 +394,11 @@ void NotifierDaemon::onIncomingCall(const QString &callPath, const QString &line
             caller.toStdString(), lineId.toStdString(), callId,
             static_cast<uint32_t>(QDateTime::currentMSecsSinceEpoch() / 1000));
 
+    // Both halves: a caller the address book knows is the title and the
+    // number is the message, and an unknown one is the other way round.
     qInfo().noquote() << QStringLiteral("incoming call -> ancs 1: %1 / %2")
                                  .arg(LogRedact::text(notification.title),
-                                       QString::fromStdString(notification.message));
+                                       LogRedact::text(notification.message));
     if (m_dryRun)
         return;
 

@@ -91,6 +91,118 @@ The `/Info` line is filtered for long unbroken runs of letters and digits,
 which is where serial numbers and Bluetooth addresses live. That is a rule,
 not a guarantee: read a log before posting it.
 
+### A watch that keeps losing its pairing (Suunto 9 and other older models)
+
+**What it looks like.** The watch is paired in the phone's Bluetooth settings
+and works, and some hours later the app cannot reach it. The link comes up and
+is dropped within a second, and a Bluetooth capture (`btmon`) shows
+`Encryption Change … PIN or Key Missing (0x06)` followed by
+`Disconnect … Authentication Failure (0x05)`. The phone still holds the pairing
+key and the watch has thrown its copy away, so it no longer accepts the phone.
+Pairing again works, for a while. The Suunto Race does not do this; the
+Suunto 9 did, repeatedly, on the phone this was developed on.
+
+**What seems to cause it, and how sure that is.** An Android phone gives the
+watch its *identity resolving key* (IRK) while pairing. BlueZ on Sailfish does
+not, because the kernel only offers an IRK when LE privacy is switched on, and
+it is off. A watch that was never given one appears to keep the pairing
+provisionally and drop it. The evidence is one watch (a Suunto 9, firmware
+2.23.20) on two phones: paired with privacy on, the pairing survived **43
+hours** of the watch being silent on a Sony Xperia XA2 (Sailfish 5.0), and
+on a Jolla Phone (Sailfish 5.2) a pairing made the same way reconnected with
+no new pairing after privacy had been switched off again. It is a promising
+correlation, not a proof, and nothing is known about the Suunto 5 or the
+9 Baro.
+
+**Privacy is a pairing mode, not a setting to leave on.** It changes the
+phone's Bluetooth address for *every* LE device. Anything paired without the
+key — a heart-rate strap, the Suunto Race, an Oura ring, a bike computer —
+then fails to reconnect with the very same `PIN or Key Missing`, until privacy
+is switched off again. So: switch it on, pair the watch, switch it off. A Suunto
+9 paired that way went on reconnecting, with no new pairing, after privacy was
+off again, and the Race and the ring worked again immediately. What has **not**
+been checked is whether that pairing then survives a whole night with privacy
+off; if it does not, privacy has to stay on, which is a trade only worth making
+if nothing else LE is paired to the phone.
+
+**Why this is not in the app.** It edits `/etc/bluetooth/main.conf` and
+restarts `bluetoothd`, which needs root, and a Store-eligible application
+cannot ask for that. Two small scripts do it instead, in
+[`tools/bluez-privacy/`](tools/bluez-privacy/). Whether the service package
+should offer them as an opt-in helper is undecided.
+
+**Doing it.** Developer mode and `devel-su`, as for installing. Everything
+here is a change to the phone's system configuration: read the scripts first,
+they are short.
+
+1. Install the Bluetooth tools and find the adapter:
+
+   ```
+   devel-su zypper in bluez5-tools
+   btmgmt info
+   ```
+
+   Note the number after `hci` (0 or 1 on the devices tried) and look at the
+   `supported settings:` line. It must contain `privacy`; if it does not, this
+   cannot work on that phone.
+
+2. Copy `privacy-on.sh` and `privacy-off.sh` to the phone and turn privacy on,
+   with the adapter number from step 1:
+
+   ```
+   devel-su sh privacy-on.sh 1
+   ```
+
+   It backs up `main.conf`, adds `Privacy = device` under `[General]`, writes an
+   identity key, powers the adapter off and restarts `bluetoothd`. The last
+   line has to say `Privacy is ON`. (The key file is there because `bluetoothd`
+   wants to generate the key itself and needs the kernel's `AF_ALG` interface
+   for it, which the Sailfish 5.0 and 5.2 kernels tried do not have. The
+   journal then says `Failed to open crypto` and `Privacy = device` alone does
+   nothing.)
+
+3. In another terminal start a capture, then **forget the watch in the phone's
+   Bluetooth settings *and* remove the phone on the watch**, and pair again:
+
+   ```
+   devel-su btmon -w /home/defaultuser/pair.btsnoop
+   ```
+
+   Stop it with Ctrl-C afterwards and check that the key was really offered:
+
+   ```
+   devel-su chown defaultuser /home/defaultuser/pair.btsnoop
+   btmon -r /home/defaultuser/pair.btsnoop | grep -E "Pairing (Request|Response)|key distribution|Identity Information"
+   ```
+
+   `Initiator key distribution: EncKey IdKey Sign LinkKey` and an
+   `Identity Information` line mean it was. Without privacy the list reads
+   `EncKey Sign LinkKey`. **The capture contains the pairing keys in clear.**
+   Read it yourself and post nothing but that `grep`'s output.
+
+4. Switch privacy off again, unless nothing else LE is paired:
+
+   ```
+   devel-su sh privacy-off.sh 1
+   ```
+
+   It restores `main.conf` from the backup, removes the identity key and
+   restarts `bluetoothd`. Leave the watch alone overnight and press its button
+   in the morning: if the app connects with no pairing dialog, the pairing
+   survived.
+
+If pairing stalls at `Pairing Public Key` in the capture, the watch is not
+answering the Secure Connections exchange. A forum report about a Garmin
+watch got past it by forcing legacy pairing with `btmgmt --index 1 sc off`
+(`sc on` restores it). That has not been tried with a Suunto, and the Suunto
+9's pairing never stalled there.
+
+**If you try it**, what is worth writing back (to an issue): the phone and
+Sailfish version, the watch model and firmware, the output of `btmgmt info`
+(the `current settings` and `supported settings` lines), the `grep` output from
+step 3, how many hours the pairing then lasted with privacy off and on, and
+whether any other Bluetooth device stopped working.
+
 ### Removing it again
 
 **Two packages, so two removals** — even though only one was downloaded,

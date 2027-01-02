@@ -1,7 +1,7 @@
 Name:       harbour-suuntosync
 
 Summary:    Suunto Sync
-Version:    1.7.2
+Version:    1.7.3
 Release:    1
 License:    MIT
 URL:        https://github.com/jarnose/harbour-suuntosync

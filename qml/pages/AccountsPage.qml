@@ -215,6 +215,22 @@ Page {
                     EnterKey.onClicked: userField.focus = true
                 }
 
+                // An explicit http:// is taken at its word - a server on the
+                // home network is a normal setup - but the password, the
+                // one-time code and the session all cross it unencrypted, so
+                // say so where the address is typed.
+                Label {
+                    x: Theme.horizontalPageMargin
+                    width: parent.width - 2 * x
+                    visible: serverField.text.trim().toLowerCase().indexOf("http://") === 0
+                    wrapMode: Text.Wrap
+                    color: Theme.errorColor
+                    font.pixelSize: Theme.fontSizeSmall
+                    text: qsTr("This address uses http://, so your password and session are sent "
+                               + "without encryption. Use https:// unless the server is on a network "
+                               + "you trust.")
+                }
+
                 TextField {
                     id: userField
                     width: parent.width

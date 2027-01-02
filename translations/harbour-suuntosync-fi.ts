@@ -48,6 +48,10 @@
         <translation>Palvelimen osoite</translation>
     </message>
     <message>
+        <source>This address uses http://, so your password and session are sent without encryption. Use https:// unless the server is on a network you trust.</source>
+        <translation>Osoite käyttää http://-yhteyttä, joten salasanasi ja istuntosi lähetetään salaamattomina. Käytä https://-osoitetta, ellei palvelin ole luotettavassa verkossa.</translation>
+    </message>
+    <message>
         <source>endurain.example.com</source>
         <translation>endurain.example.com</translation>
     </message>

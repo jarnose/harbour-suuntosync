@@ -1392,8 +1392,12 @@ with neither light sleep nor REM, and the sleep sync keeps such rows on the
 phone but does not queue them for the Suunto cloud. A hand-made file in
 `test_sleepdecoder.cpp` pins that; there is no 9 Baro capture here. This
 document's earlier "404 on sleep" for a 9 Baro (see *Silence is not
-failure*) is unexplained by this - that was a different firmware, and the
-fetch here sent a `since` of a fortnight ago, where the report's was 2018.
+failure*) is unexplained by this. It was **not** a different firmware, as this
+paragraph and a reply on the issue first said: that watch is on 2.26.8, the
+same as the report's, and always has been. What does differ is the `since`: the
+fetch here sent the newest stored sleep timestamp, or a fortnight ago on an
+empty store, where the official app sent `1514764800000` (2018) on a freshly
+paired watch. Trying that value on this watch is the next step.
 
 **`/Settings/General/TimeZoneInfo` sets the clock.** About 15 s after every
 handshake the app does GET (verb 1) and a PUT of one parameter, type

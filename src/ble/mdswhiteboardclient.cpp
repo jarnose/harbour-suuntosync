@@ -505,7 +505,27 @@ void MdsWhiteboardClient::dispatchNext()
 
     const QueuedRequest next = m_queue.dequeue();
     const uint16_t requestId = m_nextRequestId++;
-    const std::vector<uint8_t> framed = next.builder(requestId);
+
+    // A builder is a lambda that captured something the watch said - most
+    // often the body of an earlier acknowledgement, which the codec insists
+    // is a minimum length and throws on when it is not. It runs here, later,
+    // from whichever slot happened to finish the previous request, so no
+    // `try` at the place that queued it can reach it: an exception out of a
+    // Qt slot ends the process. A watch that answers with a short body must
+    // cost that one request, not the application or the notification
+    // daemon.
+    std::vector<uint8_t> framed;
+    try {
+        framed = next.builder(requestId);
+    } catch (const std::exception &e) {
+        qWarning().noquote() << QStringLiteral("could not build request %1: %2")
+                                        .arg(requestId).arg(QString::fromUtf8(e.what()));
+        next.callback(false, Mds::Frame(),
+                      tr("The watch's reply was too short to continue: %1")
+                              .arg(QString::fromUtf8(e.what())));
+        dispatchNext();
+        return;
+    }
 
     QString error;
     if (!writeChunked(framed, &error)) {

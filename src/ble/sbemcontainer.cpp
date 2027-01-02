@@ -1,4 +1,5 @@
 #include "sbemcontainer.h"
+#include "sbembounds.h"
 
 // heatshrink is a vendored C library (src/ble/heatshrink/, unmodified from
 // upstream) - wrap its header here rather than editing it, so its symbols
@@ -122,7 +123,7 @@ std::vector<Chunk> parseContainer(const std::vector<uint8_t> &decompressed)
                 | (static_cast<uint32_t>(decompressed[p + 3]) << 24);
             p += 4;
         }
-        if (p + length > decompressed.size())
+        if (!rangeFits<size_t>(p, length, decompressed.size()))
             break;
 
         Chunk chunk;

@@ -1,4 +1,5 @@
 #include "sbemtable.h"
+#include "sbembounds.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -209,7 +210,7 @@ Table Table::parse(const std::vector<uint8_t> &payload)
         uint32_t length = 0;
         if (!readChunkHeader(payload, &pos, &chunkId, &length))
             break;
-        if (pos + length > payload.size())
+        if (!Sbem::rangeFits<size_t>(pos, length, payload.size()))
             break;
 
         const uint8_t *value = payload.data() + pos;

@@ -69,6 +69,10 @@ jobs:
                                  ../src/fit/fitdecoder.cpp ../src/fit/fitcrc.cpp \
                                  ../src/fit/suuntosport.cpp \
                                  /tmp/heatshrink.o
+          # The SBEM length checks with a hostile length; the 32-bit wrap is
+          # exercised with uint32_t, so no 32-bit toolchain is needed.
+          run sbembounds        -I ../src ../src/ble/sbemcontainer.cpp ../src/ble/sbemtable.cpp \
+                                 ../src/ble/sbemdescriptors.cpp /tmp/heatshrink.o
 
       # Catches the class of mistake that produced a blank screen once: a
       # duplicate signal handler, which QML rejects at load time and which
